@@ -83,9 +83,10 @@ fun MindTempusTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    // TODO check the user settings for the DynamicColors.isDynamicColorAvailable() otherwise use the default
     val colors = context.colorSchemeWithDynamicColors(
         darkTheme = darkTheme,
-        isDynamicColor = DynamicColors.isDynamicColorAvailable()
+        isDynamicColor = false
     )
     MaterialTheme(
         colorScheme = colors,
