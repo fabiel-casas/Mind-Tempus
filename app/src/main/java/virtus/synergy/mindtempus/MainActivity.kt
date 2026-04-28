@@ -17,16 +17,7 @@ import virtus.synergy.mindtempus.navigation.MainNavigationHost
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(
-                Color.Transparent.toArgb(), // Light scrim (effectively the background when opaque content doesn't reach)
-                Color.Transparent.toArgb(), // Dark scrim (effectively the background)
-            ),
-            navigationBarStyle = SystemBarStyle.auto(
-                Color.Transparent.toArgb(), // Light scrim/background
-                Color.Transparent.toArgb()  // Dark scrim/background
-            )
-        )
+        enableEdgeToEdge()
         setContent {
             MindTempusTheme {
                 Surface(
