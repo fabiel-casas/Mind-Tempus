@@ -1,7 +1,7 @@
 <resources>
     <string name="appwidget_country_watch">Mind Tempus Country Time</string>
     <string name="title_activity_world_time_widget">World Time Widget Preview</string>
-    <string name="widget_loading">Loading...</string>
+    <string name="widget_loading">Loading…</string>
     <string name="notification_title">How do you feel today?</string>
     <string name="notification_text">Don\'t forget to journal</string>
     <string name="notification_content_text">Sample Text</string>
