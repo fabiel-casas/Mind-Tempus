@@ -9,7 +9,7 @@ import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import virtus.synergy.core.resultCatching
-import virtus.synergy.journal.extensions.addOrRemoveFormatting
+import virtus.synergy.journal.extensions.addOrRemoveHtmlFormatting
 import virtus.synergy.journal.usecases.JournalUseCase
 
 class JournalDetailsViewModel(
@@ -38,6 +38,38 @@ class JournalDetailsViewModel(
 
     fun onParagraphTextChanged(newParagraph: Paragraph, textField: TextFieldValue) {
         if (textField.text == newParagraph.data && textField.selection == lastCursorPosition) return
+        
+        if (textField.text.contains("\n")) {
+            val parts = textField.text.split("\n", limit = 2)
+            val firstPart = parts[0]
+            val secondPart = parts[1]
+
+            val updatedCurrent = newParagraph.copy(
+                data = firstPart,
+                textFieldValue = TextFieldValue(firstPart, TextRange(firstPart.length))
+            )
+
+            val addedParagraph = Paragraph(
+                data = secondPart,
+                isFocused = true,
+                isTitle = false,
+                textFieldValue = TextFieldValue(secondPart, TextRange(0))
+            )
+
+            lastCursorPosition = addedParagraph.textFieldValue.selection
+
+            journalInfo.apply {
+                val index = value.paragraph.indexOfFirst { it.index == newParagraph.index }
+                if (index != -1) {
+                    val newParagraphs = value.paragraph.toMutableList()
+                    newParagraphs[index] = updatedCurrent.copy(isFocused = false)
+                    newParagraphs.add(index + 1, addedParagraph)
+                    value = value.copy(paragraph = newParagraphs)
+                }
+            }
+            return
+        }
+
         lastCursorPosition = textField.selection
         journalInfo.apply {
             value = value.copy(
@@ -97,6 +129,16 @@ class JournalDetailsViewModel(
                         lastCursorPosition
                     )
 
+                    JournalParagraphTools.Underline -> applyUnderlineToSelection(
+                        paragraph,
+                        lastCursorPosition
+                    )
+
+                    JournalParagraphTools.StrikeThrough -> applyStrikeToSelection(
+                        paragraph,
+                        lastCursorPosition
+                    )
+
                     JournalParagraphTools.Title -> makeTextTitle(paragraph)
                 }
                 journalInfo.value = journalInfo.value.copy(
@@ -120,16 +162,29 @@ class JournalDetailsViewModel(
 
     private fun applyBoldToSelection(paragraph: Paragraph, selection: TextRange?): Paragraph {
         if (selection == null) return paragraph
-        val regex = Regex("\\*\\*(.*?)\\*\\*")
-
-        val textUpdated = regex.addOrRemoveFormatting(paragraph, selection, "**")
+        val regex = Regex("<b>(.*?)</b>")
+        val textUpdated = regex.addOrRemoveHtmlFormatting(paragraph, selection, "<b>", "</b>")
         return paragraph.copy(data = textUpdated)
     }
 
     private fun applyItalicToSelection(paragraph: Paragraph, selection: TextRange?): Paragraph {
         if (selection == null) return paragraph
-        val regex = Regex("\\*(.*?)\\*")
-        val textUpdated = regex.addOrRemoveFormatting(paragraph, selection, "*")
+        val regex = Regex("<i>(.*?)</i>")
+        val textUpdated = regex.addOrRemoveHtmlFormatting(paragraph, selection, "<i>", "</i>")
+        return paragraph.copy(data = textUpdated)
+    }
+
+    private fun applyUnderlineToSelection(paragraph: Paragraph, selection: TextRange?): Paragraph {
+        if (selection == null) return paragraph
+        val regex = Regex("<u>(.*?)</u>")
+        val textUpdated = regex.addOrRemoveHtmlFormatting(paragraph, selection, "<u>", "</u>")
+        return paragraph.copy(data = textUpdated)
+    }
+
+    private fun applyStrikeToSelection(paragraph: Paragraph, selection: TextRange?): Paragraph {
+        if (selection == null) return paragraph
+        val regex = Regex("<strike>(.*?)</strike>")
+        val textUpdated = regex.addOrRemoveHtmlFormatting(paragraph, selection, "<strike>", "</strike>")
         return paragraph.copy(data = textUpdated)
     }
 
@@ -156,6 +211,8 @@ class JournalDetailsViewModel(
                 JournalParagraphTools.Bold -> tool.copy(isSelected = newSelectedParagraph.isBold)
                 JournalParagraphTools.Italic -> tool.copy(isSelected = newSelectedParagraph.isItalic)
                 JournalParagraphTools.Title -> tool.copy(isSelected = newSelectedParagraph.isTitle)
+                JournalParagraphTools.Underline -> tool.copy(isSelected = newSelectedParagraph.isUnderline)
+                JournalParagraphTools.StrikeThrough -> tool.copy(isSelected = newSelectedParagraph.isStrike)
             }
         }
     }

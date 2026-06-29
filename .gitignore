@@ -29,3 +29,4 @@ git-crypt-key
 /app/google-services.json
 /app/key.properties
 /key.properties
+/.agents/

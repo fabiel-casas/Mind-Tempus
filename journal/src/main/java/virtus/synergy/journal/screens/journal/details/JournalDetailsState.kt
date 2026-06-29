@@ -29,6 +29,8 @@ data class Paragraph(
     val isTitle: Boolean = false,
     val isBold: Boolean = false,
     val isItalic: Boolean = false,
+    val isUnderline: Boolean = false,
+    val isStrike: Boolean = false,
 )
 
 fun Paragraph.newTextFieldValue(textRange: TextRange?): TextFieldValue {
@@ -56,6 +58,16 @@ sealed class JournalParagraphTools(
         icon = R.drawable.ic_text_formatting_italic,
         title = R.string.tools_text_formating_italic,
     )
+
+    object Underline : JournalParagraphTools(
+        icon = R.drawable.ic_text_formatting_underline,
+        title = R.string.tools_text_formating_underline,
+    )
+
+    object StrikeThrough : JournalParagraphTools(
+        icon = R.drawable.ic_text_formatting_strikethrough,
+        title = R.string.tools_text_formating_strikethrough,
+    )
 }
 
 data class JournalParagraphToolsState(
@@ -68,4 +80,6 @@ val journalTools = listOf(
     JournalParagraphToolsState(JournalParagraphTools.Title),
     JournalParagraphToolsState(JournalParagraphTools.Bold),
     JournalParagraphToolsState(JournalParagraphTools.Italic),
+    JournalParagraphToolsState(JournalParagraphTools.Underline),
+    JournalParagraphToolsState(JournalParagraphTools.StrikeThrough),
 )

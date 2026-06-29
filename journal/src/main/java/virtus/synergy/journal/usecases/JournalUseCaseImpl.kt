@@ -16,6 +16,7 @@ import virtus.synergy.journal.data.db.MindTempusDataBase
 import virtus.synergy.journal.data.tables.JournalEntryTable
 import virtus.synergy.journal.screens.journal.details.JournalInfo
 import virtus.synergy.journal.screens.journal.details.Paragraph
+import virtus.synergy.journal.screens.journal.details.newTextFieldValue
 import virtus.synergy.journal.screens.journal.list.JournalItemState
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -98,8 +99,12 @@ class JournalUseCaseImpl(
         )
     } else {
         try {
-            //TODO improve the caching system to avoid possible crashes
-            Gson().fromJson(note, object : TypeToken<List<Paragraph>>() {}.type)
+            val paragraphs: List<Paragraph> = Gson().fromJson(note, object : TypeToken<List<Paragraph>>() {}.type)
+            paragraphs.map { paragraph ->
+                paragraph.copy(
+                    textFieldValue = paragraph.newTextFieldValue(paragraph.textFieldValue.selection)
+                )
+            }
         } catch (error: JsonSyntaxException) {
             error.logError("Error parsing journal note")
             listOf(

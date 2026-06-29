@@ -166,7 +166,7 @@ fun JournalPage(
                 onParagraphFocusChanged = { isFocused ->
                     onParagraphFocusChanged(
                         paragraph.copy(isFocused = isFocused),
-                        TextRange(paragraph.data.length)
+                        paragraph.textFieldValue.selection
                     )
                 },
                 onAddNewRow = {

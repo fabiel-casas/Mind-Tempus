@@ -5,12 +5,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import virtus.synergy.design_system.theme.MindTempusTheme
 import virtus.synergy.mindtempus.navigation.MainNavigationHost
 
@@ -20,19 +23,36 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MindTempusTheme {
-                Surface(
-                    modifier = Modifier.safeDrawingPadding(),
-                    color = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.onBackground
-                ) {
-                    MainNavigationHost(
-                        onOpenExternalActivity = {
-                            startActivity(it)
-                        },
-                        onOpenAd = {
+                val colorScheme = MaterialTheme.colorScheme
+                val view = LocalView.current
+                val isDarkTheme = isSystemInDarkTheme()
 
-                        }
-                    )
+                if (!view.isInEditMode) {
+                    SideEffect {
+                        enableEdgeToEdge(
+                            statusBarStyle = SystemBarStyle.auto(
+                                android.graphics.Color.TRANSPARENT,
+                                android.graphics.Color.TRANSPARENT,
+                            ) { isDarkTheme }
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = colorScheme.background,
+                    contentColor = colorScheme.onBackground
+                ) {
+                    Box(modifier = Modifier.safeDrawingPadding()) {
+                        MainNavigationHost(
+                            onOpenExternalActivity = {
+                                startActivity(it)
+                            },
+                            onOpenAd = {
+
+                            }
+                        )
+                    }
                 }
             }
         }

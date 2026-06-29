@@ -85,7 +85,7 @@ fun PageRowInput(
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Go
             ),
-            visualTransformation = markdownVisualTransformation(),
+            visualTransformation = HtmlVisualTransformation(),
             keyboardActions = KeyboardActions(
                 onGo = {
                     onAddNewRow()

@@ -1,1 +1,1 @@
-val appVersionCode by extra { 69 }
+val appVersionCode by extra { 70 }

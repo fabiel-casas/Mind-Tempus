@@ -37,4 +37,6 @@
     <string name="tools_text_formating_title">Title</string>
     <string name="tools_text_formating_bold">Bold</string>
     <string name="tools_text_formating_italic">Italic</string>
+    <string name="tools_text_formating_underline">Underline</string>
+    <string name="tools_text_formating_strikethrough">Strikethrough</string>
 </resources>
