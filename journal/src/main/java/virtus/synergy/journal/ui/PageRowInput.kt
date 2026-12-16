@@ -1,6 +1,5 @@
 package virtus.synergy.journal.ui
 
-import android.util.Log
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
@@ -70,10 +69,6 @@ fun PageRowInput(
                 },
             value = textField,
             onValueChange = { newTextField ->
-                Log.d(
-                    "TAG",
-                    "Text Modification 1 ${newTextField.text.length} $newTextField: ${newTextField.text}"
-                )
                 onParagraphTextChanged(
                     newTextField
                 )

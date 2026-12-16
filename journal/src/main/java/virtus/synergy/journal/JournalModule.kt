@@ -27,7 +27,6 @@ val journalModule = module {
             MindTempusDataBase::class.java,
             "mindTempus.db"
         )
-            .fallbackToDestructiveMigration(true)
             .build()
     }
     factory<JournalUseCase> {

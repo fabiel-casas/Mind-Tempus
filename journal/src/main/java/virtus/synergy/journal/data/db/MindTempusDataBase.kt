@@ -12,7 +12,7 @@ import virtus.synergy.journal.data.tables.JournalEntryTable
         JournalEntryTable::class
     ],
     version = 2,
-    exportSchema = false,
+    exportSchema = true,
 )
 @TypeConverters(ZonedDateTimeTypeConverter::class)
 abstract class MindTempusDataBase : RoomDatabase() {

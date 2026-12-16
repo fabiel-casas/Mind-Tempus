@@ -33,3 +33,38 @@ fun Regex.addOrRemoveFormatting(
         )
     }
 }
+
+fun Regex.addOrRemoveHtmlFormatting(
+    paragraph: Paragraph,
+    selection: TextRange,
+    openTag: String,
+    closeTag: String,
+): String {
+    val text = paragraph.data
+    val start = minOf(selection.start, selection.end).coerceIn(0, text.length)
+    val end = maxOf(selection.start, selection.end).coerceIn(0, text.length)
+
+    val existingMatch = findAll(text).firstOrNull { match ->
+        val matchStart = match.range.first
+        val matchEnd = match.range.last + 1
+        start >= matchStart && end <= matchEnd
+    }
+
+    return if (existingMatch != null) {
+        val innerContent = existingMatch.groupValues.getOrElse(1) { "" }
+        text.replaceRange(
+            existingMatch.range.first,
+            existingMatch.range.last + 1,
+            innerContent,
+        )
+    } else if (start == end) {
+        text
+    } else {
+        val selectedText = text.substring(start, end)
+        text.replaceRange(
+            start,
+            end,
+            "$openTag$selectedText$closeTag",
+        )
+    }
+}

@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
-import virtus.synergy.analytics.ui.analyticsProperties
 import virtus.synergy.analytics.ui.elementTag
 import virtus.synergy.analytics.ui.flowTag
 import virtus.synergy.analytics.ui.screenTag
@@ -187,13 +186,6 @@ private fun AnimatedCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .elementTag("emoji")
-                                .analyticsProperties(
-                                    Pair(
-                                        "emotionalLevel",
-                                        state.emotionalLevel.value.toString()
-                                    )
-                                )
-                                .analyticsProperties(Pair("emoji", item))
                                 .trackableClick { onEmotionSelectedAction(item) },
                             text = item,
                             style = MaterialTheme.typography.displayLarge,
