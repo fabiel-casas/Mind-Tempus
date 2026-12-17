@@ -23,13 +23,14 @@ android {
     namespace = "virtus.synergy.mindtempus"
     compileSdk = 36
     val appVersionCode: Int by rootProject.extra
+    val appVersionName: String by rootProject.extra
 
     defaultConfig {
         applicationId = "virtus.synergy.mindtempus"
         minSdk = 28
         targetSdk = 36
         versionCode = appVersionCode
-        versionName = "0.0.6"
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -80,6 +81,7 @@ android {
 }
 
 play {
+    track.set(providers.gradleProperty("playTrack").orElse("internal"))
     serviceAccountCredentials.set(file("mind-tempus.json"))
 }
 

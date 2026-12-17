@@ -1,91 +1,135 @@
 name: Mind Tempus quick release
-run-name: ${{ github.actor }} is preparing a new release 🚀
+run-name: ${{ github.actor }} is preparing a new release (${{ inputs.track || 'internal' }}) 🚀
+
 on:
   workflow_dispatch:
+    inputs:
+      track:
+        description: 'Google Play release track'
+        required: false
+        default: 'internal'
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+      prerelease:
+        description: 'Mark GitHub Release as pre-release'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  GitHub-Actions:
+  release:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
-          token: ${{ secrets.G_TOKEN }}
+          token: ${{ secrets.G_TOKEN || github.token }}
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v3
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v2
+        uses: android-actions/setup-android@v3
         with:
-          api-level: 34
-          build-tools: 34.0.0
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
-      - name: Cache Gradle packages
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Increment version code
-        run: |
-          sed -i '' 's/val appVersionCode by extra { [0-9]* }/val appVersionCode by extra { ${{ github.run_number }} }/' /Users/runner/work/Mind-Tempus/Mind-Tempus/app_version_code.gradle.kts
+      - name: Bump version (YY.MM.DD)
+        id: version
+        run: bash .github/scripts/bump_version.sh
 
-      - name: Commit and push version code increment
+      - name: Decode signing and Play Store secrets
         env:
-          GITHUB_TOKEN: ${{ secrets.G_TOKEN }}
-        run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git remote set-url origin https://x-access-token:${{ secrets.G_TOKEN }}@github.com/${{ github.repository }}
-          git add app_version_code.gradle.kts
-          git commit -m "Increment version code"
-          git push origin ${{ github.ref }}
-
-      - name: Decode Keystore
-        env:
-          ENCODED_STRING: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
+          SIGNING_KEY_STORE_BASE64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
           SIGNING_KEY_STORE_PATH: ${{ secrets.SIGNING_KEY_STORE_PATH }}
-        run:
-          echo $ENCODED_STRING | base64 -d > $SIGNING_KEY_STORE_PATH
-
-      - name: Decode Key Store Data
-        env:
           KEY_STORE_DATA: ${{ secrets.KEY_STORE_DATA }}
-        run:
-          echo $KEY_STORE_DATA | base64 -d > /Users/runner/work/Mind-Tempus/Mind-Tempus/key.properties
-
-      - name: Decode Google Service File
-        env:
           GOOGLE_SERVICE_ENCODED_STRING: ${{ secrets.GOOGLE_SERVICE_ENCODED_STRING }}
           GOOGLE_SERVICE_FILE_PATH: ${{ secrets.GOOGLE_SERVICE_FILE_PATH }}
-        run:
-          echo $GOOGLE_SERVICE_ENCODED_STRING | base64 -d >  $GOOGLE_SERVICE_FILE_PATH
-
-      - name: Decode Google Service File
-        env:
           SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
-        run:
-          echo SERVICE_ACCOUNT_JSON | base64 -d > /Users/runner/work/Mind-Tempus/Mind-Tempus/app/mind-tempus.json
+        run: |
+          set -euo pipefail
 
-      - name: Build Release bundle
-        run: ./gradlew bundleRelease
+          decode_secret() {
+            local name="$1"
+            local value="$2"
+            local dest="$3"
+            if [[ -z "$value" ]]; then
+              echo "::error::Missing required GitHub secret: ${name}"
+              exit 1
+            fi
+            if [[ -z "$dest" ]]; then
+              echo "::error::Missing destination path for secret: ${name}"
+              exit 1
+            fi
+            mkdir -p "$(dirname "$dest")"
+            printf '%s' "$value" | tr -d '\n\r ' | base64 -d > "$dest"
+          }
 
-      - name: Publish to Google play store
-        run: ./gradlew publishBundle
+          decode_secret "SIGNING_KEY_STORE_BASE64" "$SIGNING_KEY_STORE_BASE64" "$SIGNING_KEY_STORE_PATH"
+          decode_secret "KEY_STORE_DATA" "$KEY_STORE_DATA" "${GITHUB_WORKSPACE}/key.properties"
+          decode_secret "GOOGLE_SERVICE_ENCODED_STRING" "$GOOGLE_SERVICE_ENCODED_STRING" "$GOOGLE_SERVICE_FILE_PATH"
+          decode_secret "SERVICE_ACCOUNT_JSON" "$SERVICE_ACCOUNT_JSON" "${GITHUB_WORKSPACE}/app/mind-tempus.json"
 
-      - name: Create Github Release
-        uses: softprops/action-gh-release@v1
+      - name: Run unit tests
+        run: ./gradlew :journal:testDebugUnitTest :app:testDebugUnitTest
+
+      - name: Build release bundle
+        run: ./gradlew :app:bundleRelease --stacktrace
+
+      - name: Publish to Google Play Store
+        run: ./gradlew :app:publishReleaseBundle -PplayTrack=${{ inputs.track || 'internal' }} --stacktrace
+
+      - name: Commit and push version bump
+        id: commit
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add app_version_code.gradle.kts
+          if ! git diff --cached --quiet; then
+            git commit -m "Release v${VERSION_NAME} (${VERSION_CODE}) [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          target_commitish: ${{ steps.commit.outputs.commit_sha }}
+          name: MindTempus ${{ steps.version.outputs.version_name }}
           generate_release_notes: true
-          prerelease: true
-          files:
-            app/build/outputs/bundle/release/app-release.aab
+          prerelease: ${{ inputs.prerelease }}
+          files: app/build/outputs/bundle/release/app-release.aab
+          token: ${{ secrets.G_TOKEN || github.token }}
+
+      - name: Clean up decoded secret files
+        if: always()
+        env:
+          SIGNING_KEY_STORE_PATH: ${{ secrets.SIGNING_KEY_STORE_PATH }}
+          GOOGLE_SERVICE_FILE_PATH: ${{ secrets.GOOGLE_SERVICE_FILE_PATH }}
+        run: |
+          rm -f "${GITHUB_WORKSPACE}/key.properties" "${GITHUB_WORKSPACE}/app/mind-tempus.json"
+          if [[ -n "${SIGNING_KEY_STORE_PATH:-}" ]]; then rm -f "$SIGNING_KEY_STORE_PATH"; fi
+          if [[ -n "${GOOGLE_SERVICE_FILE_PATH:-}" ]]; then rm -f "$GOOGLE_SERVICE_FILE_PATH"; fi
