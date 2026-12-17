@@ -24,14 +24,14 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import virtus.synergy.analytics.ui.elementTag
 import virtus.synergy.analytics.ui.flowTag
@@ -44,44 +44,37 @@ import virtus.synergy.design_system.theme.MindTempusTheme
 import virtus.synergy.journal.ui.PageRowInput
 import virtus.synergy.journal.ui.TextEditorTools
 
-/**
- *
- * Created on 01/05/2023.
- */
 @Composable
 fun JournalEntryScreen(
     viewModel: JournalDetailsViewModel = koinViewModel(),
     onBackAction: () -> Unit,
     journalId: String,
 ) {
-    LaunchedEffect(key1 = journalId, block = {
-        viewModel.loadJournal(journalId = journalId)
-    })
-    val state = viewModel.state
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(journalId) {
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal(journalId = journalId))
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                JournalDetailsEffect.NavigateBack -> onBackAction()
+            }
+        }
+    }
+
     JournalEntryScreenContent(
         state = state,
-        onBackAction = onBackAction,
-        onSaveAction = {
-            viewModel.onSaveJournalNotes()
-            onBackAction()
-        },
-        onJournalEntryChanged = viewModel::onParagraphTextChanged,
-        onParagraphFocusChanged = viewModel::onParagraphFocusChanged,
-        onNewRowAdded = viewModel::onAddNewRow,
-        onJournalToolAction = viewModel::onToolActionSelected
+        onIntent = viewModel::onIntent,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun JournalEntryScreenContent(
+fun JournalEntryScreenContent(
     state: JournalDetailsState,
-    onBackAction: () -> Unit,
-    onSaveAction: () -> Unit,
-    onJournalEntryChanged: (paragraph: Paragraph, textField: TextFieldValue) -> Unit,
-    onParagraphFocusChanged: (paragraph: Paragraph, cursorSelection: TextRange) -> Unit,
-    onNewRowAdded: (index: Int) -> Unit,
-    onJournalToolAction: (JournalParagraphToolsState) -> Unit,
+    onIntent: (JournalDetailsIntent) -> Unit,
 ) {
     Scaffold(
         modifier = Modifier
@@ -93,12 +86,12 @@ private fun JournalEntryScreenContent(
         topBar = {
             NavigationTopAppBar(
                 modifier = Modifier.elementTag("topBar"),
-                title = state.journalInfo.value.emoji,
-                onBackAction = onBackAction,
+                title = state.journalInfo.emoji,
+                onBackAction = { onIntent(JournalDetailsIntent.BackClicked) },
                 actions = {
                     MTIconButton(
                         modifier = Modifier.elementTag("save"),
-                        onClick = onSaveAction
+                        onClick = { onIntent(JournalDetailsIntent.SaveClicked) }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
@@ -125,18 +118,26 @@ private fun JournalEntryScreenContent(
                 Box(modifier = Modifier.weight(1f)) {
                     JournalPage(
                         modifier = Modifier,
-                        paragraphs = state.journalInfo.value.paragraph,
-                        onJournalEntryTextChanged = onJournalEntryChanged,
-                        onParagraphFocusChanged = onParagraphFocusChanged,
-                        onNewRowAdded = onNewRowAdded,
+                        paragraphs = state.journalInfo.paragraph,
+                        onJournalEntryTextChanged = { paragraph, textField ->
+                            onIntent(JournalDetailsIntent.ParagraphTextChanged(paragraph, textField))
+                        },
+                        onParagraphFocusChanged = { paragraph, cursorSelection ->
+                            onIntent(JournalDetailsIntent.ParagraphFocusChanged(paragraph, cursorSelection))
+                        },
+                        onNewRowAdded = { index ->
+                            onIntent(JournalDetailsIntent.AddNewRow(index))
+                        },
                     )
                 }
                 TextEditorTools(
                     modifier = Modifier
                         .navigationBarsPadding()
                         .imePadding(),
-                    journalToolsState = state.paragraphTools.value,
-                    onToolAction = onJournalToolAction
+                    journalToolsState = state.paragraphTools,
+                    onToolAction = { tool ->
+                        onIntent(JournalDetailsIntent.ToolActionSelected(tool))
+                    }
                 )
             }
         }
@@ -181,9 +182,9 @@ fun JournalPage(
 @Composable
 private fun JournalContentPreview() {
     MindTempusTheme {
-        val journalInfo = remember {
-            mutableStateOf(
-                JournalInfo(
+        JournalEntryScreenContent(
+            state = JournalDetailsState(
+                journalInfo = JournalInfo(
                     title = "Title",
                     paragraph = listOf(
                         Paragraph(
@@ -196,19 +197,11 @@ private fun JournalContentPreview() {
                             textFieldValue = TextFieldValue("Body")
                         )
                     ),
-                    emoji = "😊",
-                    emotionalIndex = 1
+                    emoji = "\uD83D\uDE0A",
+                    emotionalIndex = 5
                 )
-            )
-        }
-        JournalEntryScreenContent(
-            state = JournalDetailsState(journalInfo = journalInfo),
-            onBackAction = { /*TODO*/ },
-            onSaveAction = {},
-            onJournalEntryChanged = { _, _ -> },
-            onNewRowAdded = { /*TODO*/ },
-            onJournalToolAction = { _ -> /*TODO*/ },
-            onParagraphFocusChanged = { _, _ -> /*TODO*/ },
+            ),
+            onIntent = {},
         )
     }
 }

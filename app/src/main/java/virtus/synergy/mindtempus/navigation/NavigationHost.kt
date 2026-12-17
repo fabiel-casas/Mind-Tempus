@@ -12,9 +12,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import virtus.synergy.journal.screens.journal.details.JournalEntryScreen
-import virtus.synergy.journal.screens.journal.list.JournalListScreen
 import virtus.synergy.journal.screens.journal.selector.EmotionsSelectorScreen
-import virtus.synergy.journal.screens.settings.SettingsScreen
+import virtus.synergy.settings.SettingsScreen
+import virtus.synergy.timeline.TimelineScreen
 
 @Composable
 fun MainNavigationHost(
@@ -40,7 +40,7 @@ fun MainNavigationHost(
             )
         }
         composable(route = NavDestination.EmotionalList.route) {
-            JournalListScreen(
+            TimelineScreen(
                 navigateToCreateEntry = {
                     navController.navigate(route = NavDestination.EmotionalSelector.route)
                 },
@@ -51,9 +51,7 @@ fun MainNavigationHost(
                     navController.navigate(
                         route = NavDestination.JournalEntry.withPathParameters(journalId),
                         builder = {
-                            argument("", argumentBuilder = {
-
-                            })
+                            argument("", argumentBuilder = {})
                         }
                     )
                 }

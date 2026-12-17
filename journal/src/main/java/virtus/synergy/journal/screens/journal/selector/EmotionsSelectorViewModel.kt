@@ -1,48 +1,48 @@
 package virtus.synergy.journal.screens.journal.selector
 
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import virtus.synergy.core.resultCatching
-import virtus.synergy.journal.Constants
-import virtus.synergy.journal.usecases.JournalUseCase
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import virtus.synergy.core.mvi.MviViewModel
+import virtus.synergy.core.resultCatching
+import virtus.synergy.repository.JournalRepository
+import virtus.synergy.repository.model.EmotionCatalog
 
-/**
- *
- * Created on 10/05/2023.
- */
 class EmotionsSelectorViewModel(
-    private val journalUseCase: JournalUseCase
-) : ViewModel() {
+    private val journalRepository: JournalRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : MviViewModel<EmotionsSelectorState, EmotionsSelectorIntent, EmotionsSelectorEffect>(
+    initialState = EmotionsSelectorState()
+) {
 
-    private val emotionLevel = mutableStateOf(0f)
-    private val emotionStatus = mutableStateOf("")
-    private val emojis = mutableStateOf<List<String>>(emptyList())
-    val state = EmotionsSelectorState(
-        emotionalLevel = emotionLevel,
-        emotionalStatus = emotionStatus,
-        emojis = emojis,
-    )
-    private val _navigationEvent = mutableStateOf<String?>(null)
-    val navigationEvent: State<String?> = _navigationEvent
-
-    fun updateEmotionLevel(level: Float) {
-        emotionLevel.value = level
-        emojis.value = Constants.clusterOfEmotionsMap[level.toInt()] ?: emptyList()
+    override fun onIntent(intent: EmotionsSelectorIntent) {
+        when (intent) {
+            is EmotionsSelectorIntent.EmotionLevelChanged -> updateEmotionLevel(intent.level)
+            is EmotionsSelectorIntent.EmojiSelected -> createJournalEntry(intent.emoji)
+            EmotionsSelectorIntent.BackClicked -> emitEffect(EmotionsSelectorEffect.NavigateBack)
+        }
     }
 
-    fun onEmojiSelected(emoji: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+    private fun updateEmotionLevel(level: Float) {
+        updateState {
+            copy(
+                emotionalLevel = level,
+                emojis = EmotionCatalog.emojisForLevel(level.toInt()),
+            )
+        }
+    }
+
+    private fun createJournalEntry(emoji: String) {
+        val level = currentState.emotionalLevel.toInt()
+        viewModelScope.launch(ioDispatcher) {
             resultCatching {
-                journalUseCase.createJournalEntryWithEmotionLevel(
-                    emotionLevel = emotionLevel.value.toInt(),
-                    emoji = emoji
+                journalRepository.createEntry(
+                    emotionLevel = level,
+                    emoji = emoji,
                 )
-            }.onSuccess {
-                _navigationEvent.value = it
+            }.onSuccess { createdId ->
+                emitEffect(EmotionsSelectorEffect.NavigateToJournal(createdId))
             }
         }
     }

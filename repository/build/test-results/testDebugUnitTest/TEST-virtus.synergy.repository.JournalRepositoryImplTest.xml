@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="virtus.synergy.repository.JournalRepositoryImplTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-17T18:08:24.481Z" hostname="MacBook-Pro-de-Fabiel.local" time="0.07">
+  <properties/>
+  <testcase name="deleteEntryRemovesExistingRow" classname="virtus.synergy.repository.JournalRepositoryImplTest" time="0.066"/>
+  <testcase name="createAndUpdateEntryPersistsNoteAndUpdateTime" classname="virtus.synergy.repository.JournalRepositoryImplTest" time="0.003"/>
+  <testcase name="getOrCreateEntryCreatesRowWhenMissing" classname="virtus.synergy.repository.JournalRepositoryImplTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

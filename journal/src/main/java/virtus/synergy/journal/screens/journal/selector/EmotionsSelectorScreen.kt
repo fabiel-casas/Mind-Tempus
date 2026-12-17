@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -35,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import virtus.synergy.analytics.ui.elementTag
 import virtus.synergy.analytics.ui.flowTag
@@ -45,30 +47,26 @@ import virtus.synergy.design_system.R
 import virtus.synergy.design_system.components.NavigationTopAppBar
 import virtus.synergy.design_system.theme.MindTempusTheme
 
-/**
- *
- * Created on 10/05/2023.
- */
 @Composable
 fun EmotionsSelectorScreen(
     viewModel: EmotionsSelectorViewModel = koinViewModel(),
     onBackAction: () -> Unit,
     onNavigateToJournal: (journalId: String) -> Unit,
 ) {
-    LaunchedEffect(key1 = viewModel.navigationEvent.value, block = {
-        viewModel.navigationEvent.value?.let {
-            onNavigateToJournal(it)
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                EmotionsSelectorEffect.NavigateBack -> onBackAction()
+                is EmotionsSelectorEffect.NavigateToJournal -> onNavigateToJournal(effect.journalId)
+            }
         }
-    })
+    }
+
     EmotionsSelectorContent(
-        onBackAction = onBackAction,
-        state = viewModel.state,
-        onEmotionLevelChange = {
-            viewModel.updateEmotionLevel(it)
-        },
-        onEmotionSelectedAction = {
-            viewModel.onEmojiSelected(it)
-        }
+        state = state,
+        onIntent = viewModel::onIntent,
     )
 }
 
@@ -76,9 +74,7 @@ fun EmotionsSelectorScreen(
 @Composable
 fun EmotionsSelectorContent(
     state: EmotionsSelectorState,
-    onBackAction: () -> Unit,
-    onEmotionLevelChange: (Float) -> Unit,
-    onEmotionSelectedAction: (String) -> Unit,
+    onIntent: (EmotionsSelectorIntent) -> Unit,
 ) {
     Scaffold(
         modifier = Modifier
@@ -91,7 +87,7 @@ fun EmotionsSelectorContent(
         topBar = {
             NavigationTopAppBar(
                 title = "",
-                onBackAction = onBackAction,
+                onBackAction = { onIntent(EmotionsSelectorIntent.BackClicked) },
                 colors = TopAppBarDefaults.largeTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
@@ -111,8 +107,8 @@ fun EmotionsSelectorContent(
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
             )
-            val slideValue = remember(state.emotionalLevel.value) {
-                mutableStateOf(state.emotionalLevel.value)
+            val slideValue = remember(state.emotionalLevel) {
+                mutableStateOf(state.emotionalLevel)
             }
             val interactionSource: MutableInteractionSource =
                 remember { MutableInteractionSource() }
@@ -123,7 +119,7 @@ fun EmotionsSelectorContent(
                 },
                 valueRange = 1f..5f,
                 onValueChangeFinished = {
-                    onEmotionLevelChange(slideValue.value)
+                    onIntent(EmotionsSelectorIntent.EmotionLevelChanged(slideValue.value))
                 },
                 interactionSource = interactionSource,
                 thumb = {
@@ -148,10 +144,12 @@ fun EmotionsSelectorContent(
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
-            if (state.emojis.value.isNotEmpty()) {
+            if (state.emojis.isNotEmpty()) {
                 AnimatedCard(
                     state = state,
-                    onEmotionSelectedAction = onEmotionSelectedAction
+                    onEmotionSelectedAction = { emoji ->
+                        onIntent(EmotionsSelectorIntent.EmojiSelected(emoji))
+                    }
                 )
             }
         }
@@ -163,9 +161,9 @@ fun EmotionsSelectorContent(
 @Composable
 private fun AnimatedCard(
     state: EmotionsSelectorState,
-    onEmotionSelectedAction: (String) -> Unit
+    onEmotionSelectedAction: (String) -> Unit,
 ) {
-    AnimatedContent(targetState = state.emotionalLevel.value) {
+    AnimatedContent(targetState = state.emotionalLevel, label = "emotionClusterCard") {
         Card(
             modifier = Modifier
                 .padding(horizontal = 32.dp)
@@ -181,7 +179,7 @@ private fun AnimatedCard(
                 modifier = Modifier.padding(16.dp),
                 columns = GridCells.Adaptive(minSize = 70.dp),
                 content = {
-                    items(state.emojis.value) { item ->
+                    items(state.emojis) { item ->
                         Text(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -203,12 +201,8 @@ private fun AnimatedCard(
 private fun EmotionsSelectorScreenPreview() {
     MindTempusTheme {
         EmotionsSelectorContent(
-            state = remember {
-                EmotionsSelectorState()
-            },
-            onBackAction = {},
-            onEmotionLevelChange = {},
-            onEmotionSelectedAction = {},
+            state = EmotionsSelectorState(),
+            onIntent = {},
         )
     }
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="virtus.synergy.repository.ZonedDateTimeDeserializerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-17T18:08:24.552Z" hostname="MacBook-Pro-de-Fabiel.local" time="0.005">
+  <properties/>
+  <testcase name="nullInputReturnsNull" classname="virtus.synergy.repository.ZonedDateTimeDeserializerTest" time="0.003"/>
+  <testcase name="writeAndReadPreservesInstantAcrossTimeZones" classname="virtus.synergy.repository.ZonedDateTimeDeserializerTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

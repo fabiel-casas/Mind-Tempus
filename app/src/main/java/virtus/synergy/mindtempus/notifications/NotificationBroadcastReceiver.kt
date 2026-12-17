@@ -9,9 +9,9 @@ import android.net.Uri
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import virtus.synergy.core.notifications
-import virtus.synergy.journal.Constants.JOURNAL_CHANNEL_ID
-import virtus.synergy.journal.Constants.JOURNAL_NOTIFICATION_ID
-import virtus.synergy.journal.Constants.JOURNAL_REQUEST_ACTION
+import virtus.synergy.core.NotificationConstants.JOURNAL_CHANNEL_ID
+import virtus.synergy.core.NotificationConstants.JOURNAL_NOTIFICATION_ID
+import virtus.synergy.core.NotificationConstants.JOURNAL_REQUEST_ACTION
 import virtus.synergy.design_system.R
 import virtus.synergy.mindtempus.navigation.NavDestination
 import java.time.ZonedDateTime

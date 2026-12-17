@@ -9,10 +9,10 @@ import android.content.Intent
 import virtus.synergy.core.NotificationCreator
 import virtus.synergy.core.alarmManager
 import virtus.synergy.core.notifications
-import virtus.synergy.journal.Constants.JOURNAL_CHANNEL_ID
-import virtus.synergy.journal.Constants.JOURNAL_REQUEST_ACTION
-import virtus.synergy.journal.Constants.JOURNAL_REQUEST_CODE
-import virtus.synergy.journal.usecases.SettingUseCase
+import virtus.synergy.core.NotificationConstants.JOURNAL_CHANNEL_ID
+import virtus.synergy.core.NotificationConstants.JOURNAL_REQUEST_ACTION
+import virtus.synergy.core.NotificationConstants.JOURNAL_REQUEST_CODE
+import virtus.synergy.repository.SettingsRepository
 import virtus.synergy.design_system.R
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,7 +24,7 @@ import java.time.ZonedDateTime
  */
 class NotificationScheduler(
     private val context: Context,
-    private val settingUseCase: SettingUseCase,
+    private val settingsRepository: SettingsRepository,
 ) : NotificationCreator {
 
     override fun createNotification() {
@@ -40,7 +40,7 @@ class NotificationScheduler(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val alarmManager = context.alarmManager()
-        val notificationTime = settingUseCase.getNotificationTime()
+        val notificationTime = settingsRepository.getNotificationTime()
         val scheduleTime = ZonedDateTime.of(
             LocalDate.now(),
             notificationTime.toLocalTime(),

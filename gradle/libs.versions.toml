@@ -22,6 +22,7 @@ glanceAppwidgetHostVersion = "0.2.2"
 glanceAppwidgetVersion = "1.1.0"
 glanceAppwidgetViewerVersion = "0.2.2"
 gsonVersion = "2.13.1"
+junitVersion = "4.13.2"
 koinVersion = "4.1.0"
 lifecycleVersion = "2.9.1"
 playServicesAdsVersion = "24.4.0"
@@ -55,20 +56,23 @@ composeUiTestJunit4 = { group = "androidx.compose.ui", name = "ui-test-junit4", 
 composeUiTooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 composeUiTestManifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 coroutinesAndroid = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutinesAndroidVersion" }
+coroutinesTest = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesAndroidVersion" }
 espressoCore = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCoreVersion" }
 firebaseBom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBomVersion" }
 firebaseCrashlyticsKtx = { group = "com.google.firebase", name = "firebase-crashlytics-ktx" }
 firebaseAnalyticsKtx = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
 firebaseAnalytics = { group = "com.google.firebase", name = "firebase-analytics", version.ref = "firebaseAnalyticsVersion" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gsonVersion" }
-junit = { group = "junit", name = "junit" }
+junit = { group = "junit", name = "junit", version.ref = "junitVersion" }
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlinGradlePluginVersion" }
 material = { group = "com.google.android.material", name = "material", version.ref = "materialVersion" }
 koinAndroidNavigation = { group = "io.insert-koin", name = "koin-androidx-navigation", version.ref = "koinVersion" }
 koinAndroidxCompose = { group = "io.insert-koin", name = "koin-androidx-compose", version.ref = "koinVersion" }
 koinCore = { group = "io.insert-koin", name = "koin-core", version.ref = "koinVersion" }
 koinTestJunit4 = { group = "io.insert-koin", name = "koin-test-junit4", version.ref = "koinVersion" }
+lifecycleRuntimeCompose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleVersion" }
 lifecycleRuntimeKtx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleVersion" }
+lifecycleViewModelKtx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycleVersion" }
 playServicesAds = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAdsVersion" }
 roomRuntime = { group = "androidx.room", name = "room-runtime", version.ref = "roomVersion" }
 roomKtx = { group = "androidx.room", name = "room-ktx", version.ref = "roomVersion" }

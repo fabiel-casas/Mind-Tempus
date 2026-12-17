@@ -1,44 +1,69 @@
 package virtus.synergy.journal.screens.journal.details
 
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.gson.Gson
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import virtus.synergy.core.mvi.MviViewModel
 import virtus.synergy.core.resultCatching
+import virtus.synergy.core.toDayMonthYearTime
+import virtus.synergy.journal.extensions.NoteParagraphCodec
 import virtus.synergy.journal.extensions.addOrRemoveHtmlFormatting
-import virtus.synergy.journal.usecases.JournalUseCase
+import virtus.synergy.repository.JournalRepository
 
 class JournalDetailsViewModel(
-    private val journalUseCase: JournalUseCase,
-) : ViewModel() {
+    private val journalRepository: JournalRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : MviViewModel<JournalDetailsState, JournalDetailsIntent, JournalDetailsEffect>(
+    initialState = JournalDetailsState()
+) {
 
-    private val journalInfo = mutableStateOf(JournalInfo())
-    private val paragraphTools = mutableStateOf(journalTools)
-    val state = JournalDetailsState(
-        journalInfo = journalInfo,
-        paragraphTools = paragraphTools,
-    )
     private var journalId: String = ""
     private var lastCursorPosition: TextRange? = null
 
-    fun loadJournal(journalId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+    override fun onIntent(intent: JournalDetailsIntent) {
+        when (intent) {
+            is JournalDetailsIntent.LoadJournal -> loadJournal(intent.journalId)
+            is JournalDetailsIntent.ParagraphTextChanged -> onParagraphTextChanged(
+                newParagraph = intent.paragraph,
+                textField = intent.textField,
+            )
+            is JournalDetailsIntent.ParagraphFocusChanged -> onParagraphFocusChanged(
+                newSelectedParagraph = intent.paragraph,
+                cursorSelection = intent.cursorSelection,
+            )
+            is JournalDetailsIntent.AddNewRow -> onAddNewRow(intent.index)
+            is JournalDetailsIntent.ToolActionSelected -> onToolActionSelected(intent.tool)
+            JournalDetailsIntent.SaveClicked -> onSaveJournalNotes()
+            JournalDetailsIntent.BackClicked -> emitEffect(JournalDetailsEffect.NavigateBack)
+        }
+    }
+
+    private fun loadJournal(journalId: String) {
+        viewModelScope.launch(ioDispatcher) {
             resultCatching {
-                journalUseCase.getOrCreateJournalEntryBy(journalId)
-            }.onSuccess {
-                this@JournalDetailsViewModel.journalId = journalId
-                journalInfo.value = it
+                journalRepository.getOrCreateEntry(journalId)
+            }.onSuccess { entry ->
+                this@JournalDetailsViewModel.journalId = entry.id
+                updateState {
+                    copy(
+                        journalInfo = JournalInfo(
+                            title = entry.creationTime.toDayMonthYearTime(),
+                            paragraph = NoteParagraphCodec.decode(entry.note),
+                            emoji = entry.emoji,
+                            emotionalIndex = entry.emotionalLevel,
+                        )
+                    )
+                }
             }
         }
     }
 
-    fun onParagraphTextChanged(newParagraph: Paragraph, textField: TextFieldValue) {
+    private fun onParagraphTextChanged(newParagraph: Paragraph, textField: TextFieldValue) {
         if (textField.text == newParagraph.data && textField.selection == lastCursorPosition) return
-        
+
         if (textField.text.contains("\n")) {
             val parts = textField.text.split("\n", limit = 2)
             val firstPart = parts[0]
@@ -58,104 +83,96 @@ class JournalDetailsViewModel(
 
             lastCursorPosition = addedParagraph.textFieldValue.selection
 
-            journalInfo.apply {
-                val index = value.paragraph.indexOfFirst { it.index == newParagraph.index }
-                if (index != -1) {
-                    val newParagraphs = value.paragraph.toMutableList()
+            updateState {
+                val index = journalInfo.paragraph.indexOfFirst { it.index == newParagraph.index }
+                if (index == -1) {
+                    this
+                } else {
+                    val newParagraphs = journalInfo.paragraph.toMutableList()
                     newParagraphs[index] = updatedCurrent.copy(isFocused = false)
                     newParagraphs.add(index + 1, addedParagraph)
-                    value = value.copy(paragraph = newParagraphs)
+                    copy(journalInfo = journalInfo.copy(paragraph = newParagraphs))
                 }
             }
             return
         }
 
         lastCursorPosition = textField.selection
-        journalInfo.apply {
-            value = value.copy(
-                paragraph = value.paragraph.map { paragraph ->
-                    if (newParagraph.index == paragraph.index) {
-                        newParagraph.copy(
-                            data = textField.text,
-                            isFocused = true,
-                            textFieldValue = textField
-                        )
-                    } else {
-                        paragraph
-                    }
-                }
-            )
-        }
-    }
-
-    fun onSaveJournalNotes() {
-        viewModelScope.launch(Dispatchers.IO) {
-            journalUseCase.updateJournalNote(
-                journalId = journalId,
-                note = Gson().toJson(journalInfo.value.paragraph)
-            )
-        }
-    }
-
-    fun onAddNewRow(index: Int) {
-        val newParagraphs = journalInfo.value.paragraph
-            .map { it.copy(isFocused = false) }
-            .toMutableList()
-            .apply {
-                add(
-                    index + 1,
-                    Paragraph(data = "", isFocused = true, textFieldValue = TextFieldValue())
-                )
-            }
-        journalInfo.apply {
-            value = value.copy(
-                paragraph = newParagraphs
-            )
-        }
-    }
-
-    fun onToolActionSelected(journalParagraphTools: JournalParagraphToolsState) {
-        journalInfo.value.paragraph
-            .firstOrNull { it.isFocused }
-            ?.let { paragraph ->
-                val updatedParagraph = when (journalParagraphTools.type) {
-                    JournalParagraphTools.Bold -> applyBoldToSelection(
-                        paragraph,
-                        lastCursorPosition
-                    )
-
-                    JournalParagraphTools.Italic -> applyItalicToSelection(
-                        paragraph,
-                        lastCursorPosition
-                    )
-
-                    JournalParagraphTools.Underline -> applyUnderlineToSelection(
-                        paragraph,
-                        lastCursorPosition
-                    )
-
-                    JournalParagraphTools.StrikeThrough -> applyStrikeToSelection(
-                        paragraph,
-                        lastCursorPosition
-                    )
-
-                    JournalParagraphTools.Title -> makeTextTitle(paragraph)
-                }
-                journalInfo.value = journalInfo.value.copy(
-                    paragraph = journalInfo.value.paragraph.map {
-                        if (it.index == updatedParagraph.index) {
-                            val newTextField =
-                                updatedParagraph.newTextFieldValue(lastCursorPosition)
-                            updatedParagraph.copy(
-                                textFieldValue = newTextField
+        updateState {
+            copy(
+                journalInfo = journalInfo.copy(
+                    paragraph = journalInfo.paragraph.map { paragraph ->
+                        if (newParagraph.index == paragraph.index) {
+                            newParagraph.copy(
+                                data = textField.text,
+                                isFocused = true,
+                                textFieldValue = textField
                             )
                         } else {
-                            it
+                            paragraph
                         }
                     }
                 )
-                highlightToolsBaseOnParagraph(paragraph)
+            )
+        }
+    }
+
+    private fun onSaveJournalNotes() {
+        val currentId = journalId
+        val encodedNote = NoteParagraphCodec.encode(currentState.journalInfo.paragraph)
+        viewModelScope.launch(ioDispatcher) {
+            resultCatching {
+                journalRepository.updateNote(
+                    journalId = currentId,
+                    note = encodedNote,
+                )
+            }.onSuccess {
+                emitEffect(JournalDetailsEffect.NavigateBack)
             }
+        }
+    }
+
+    private fun onAddNewRow(index: Int) {
+        updateState {
+            val newParagraphs = journalInfo.paragraph
+                .map { it.copy(isFocused = false) }
+                .toMutableList()
+                .apply {
+                    val insertIndex = (index + 1).coerceIn(0, size)
+                    add(
+                        insertIndex,
+                        Paragraph(data = "", isFocused = true, textFieldValue = TextFieldValue())
+                    )
+                }
+            copy(journalInfo = journalInfo.copy(paragraph = newParagraphs))
+        }
+    }
+
+    private fun onToolActionSelected(journalParagraphTools: JournalParagraphToolsState) {
+        val focusedParagraph = currentState.journalInfo.paragraph.firstOrNull { it.isFocused }
+            ?: return
+        val updatedParagraph = when (journalParagraphTools.type) {
+            JournalParagraphTools.Bold -> applyBoldToSelection(focusedParagraph, lastCursorPosition)
+            JournalParagraphTools.Italic -> applyItalicToSelection(focusedParagraph, lastCursorPosition)
+            JournalParagraphTools.Underline -> applyUnderlineToSelection(focusedParagraph, lastCursorPosition)
+            JournalParagraphTools.StrikeThrough -> applyStrikeToSelection(focusedParagraph, lastCursorPosition)
+            JournalParagraphTools.Title -> makeTextTitle(focusedParagraph)
+        }
+        updateState {
+            copy(
+                journalInfo = journalInfo.copy(
+                    paragraph = journalInfo.paragraph.map { paragraph ->
+                        if (paragraph.index == updatedParagraph.index) {
+                            val newTextField = updatedParagraph.newTextFieldValue(lastCursorPosition)
+                            updatedParagraph.copy(textFieldValue = newTextField)
+                        } else {
+                            paragraph
+                        }
+                    }
+                ),
+                paragraphTools = highlightToolsFor(paragraphTools, updatedParagraph),
+            )
+        }
     }
 
     private fun makeTextTitle(paragraph: Paragraph) = paragraph.copy(isTitle = !paragraph.isTitle)
@@ -188,32 +205,33 @@ class JournalDetailsViewModel(
         return paragraph.copy(data = textUpdated)
     }
 
-    fun onParagraphFocusChanged(
+    private fun onParagraphFocusChanged(
         newSelectedParagraph: Paragraph,
-        cursorSelection: TextRange
+        cursorSelection: TextRange,
     ) {
         lastCursorPosition = cursorSelection
-        changeParagraphFocus(newSelectedParagraph)
-        highlightToolsBaseOnParagraph(newSelectedParagraph)
+        updateState {
+            copy(
+                journalInfo = journalInfo.copy(
+                    paragraph = journalInfo.paragraph.map { paragraph ->
+                        paragraph.copy(isFocused = paragraph.index == newSelectedParagraph.index)
+                    }
+                ),
+                paragraphTools = highlightToolsFor(paragraphTools, newSelectedParagraph),
+            )
+        }
     }
 
-    private fun changeParagraphFocus(newSelectedParagraph: Paragraph) {
-        journalInfo.value = journalInfo.value.copy(
-            paragraph = journalInfo.value.paragraph.map { paragraph ->
-                paragraph.copy(isFocused = paragraph.index == newSelectedParagraph.index)
-            }
-        )
-    }
-
-    private fun highlightToolsBaseOnParagraph(newSelectedParagraph: Paragraph) {
-        paragraphTools.value = paragraphTools.value.map { tool ->
-            when (tool.type) {
-                JournalParagraphTools.Bold -> tool.copy(isSelected = newSelectedParagraph.isBold)
-                JournalParagraphTools.Italic -> tool.copy(isSelected = newSelectedParagraph.isItalic)
-                JournalParagraphTools.Title -> tool.copy(isSelected = newSelectedParagraph.isTitle)
-                JournalParagraphTools.Underline -> tool.copy(isSelected = newSelectedParagraph.isUnderline)
-                JournalParagraphTools.StrikeThrough -> tool.copy(isSelected = newSelectedParagraph.isStrike)
-            }
+    private fun highlightToolsFor(
+        tools: List<JournalParagraphToolsState>,
+        paragraph: Paragraph,
+    ): List<JournalParagraphToolsState> = tools.map { tool ->
+        when (tool.type) {
+            JournalParagraphTools.Bold -> tool.copy(isSelected = paragraph.isBold)
+            JournalParagraphTools.Italic -> tool.copy(isSelected = paragraph.isItalic)
+            JournalParagraphTools.Title -> tool.copy(isSelected = paragraph.isTitle)
+            JournalParagraphTools.Underline -> tool.copy(isSelected = paragraph.isUnderline)
+            JournalParagraphTools.StrikeThrough -> tool.copy(isSelected = paragraph.isStrike)
         }
     }
 }

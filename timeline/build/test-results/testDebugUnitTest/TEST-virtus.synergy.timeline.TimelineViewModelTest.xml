@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="virtus.synergy.timeline.TimelineViewModelTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-17T18:08:23.950Z" hostname="MacBook-Pro-de-Fabiel.local" time="0.113">
+  <properties/>
+  <testcase name="observesEntriesAndGroupsByMonthYear" classname="virtus.synergy.timeline.TimelineViewModelTest" time="0.109"/>
+  <testcase name="intentsEmitCorrespondingNavigationEffects" classname="virtus.synergy.timeline.TimelineViewModelTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -4,17 +4,17 @@
 
 **MindTempus** is a private, local-first Android emotional journaling application designed to help users take control of their emotions and track their progress over time:
 
-1. **Effortless Emotional Logging:** Rapidly register emotional states throughout the day using curated pre-set emotion clusters (`Constants.clusterOfEmotionsMap`) plus user-defined **custom emotions**, with an optional brief contextual note.
-2. **Local-First Privacy (Non-Negotiable):** All personal journal data remains strictly on the user's device (`MindTempusDataBase` / `mindTempus.db` and private `SharedPreferences` `app.conf`). Zero external backend servers, zero cloud backups of the journal database, and zero PII or journal content in analytics, Crashlytics, or logs.
-3. **Timeline & Emotional Progress Tracking:** Chronological emotional history grouped by **day, week, and month** (using `ZonedDateTime` and explicit `ZoneId`), plus **long-term emotional summaries** computed 100% on-device.
+1. **Effortless Emotional Logging:** Rapidly register emotional states throughout the day using curated pre-set emotion clusters (`EmotionCatalog.clusterOfEmotionsMap` in `:repository`) plus user-defined **custom emotions**, with an optional brief contextual note.
+2. **Local-First Privacy (Non-Negotiable):** All personal journal data remains strictly on the user's device (`MindTempusDataBase` / `mindTempus.db` and private `SharedPreferences` `app.conf` inside `:repository`). Zero external backend servers, zero cloud backups of the journal database, and zero PII or journal content in analytics, Crashlytics, or logs.
+3. **Timeline & Emotional Progress Tracking:** Chronological emotional history grouped by **day, week, and month** (using `ZonedDateTime` and explicit `ZoneId`), plus **long-term emotional summaries** computed 100% on-device in `:timeline`.
 4. **World Time & Latest Emotional Status Widget:** Offline Jetpack Glance home screen widget (`glance-appwidget` in `gradle/libs.versions.toml`) displaying the current time in a user-selected country/timezone (`ZoneId`) alongside the latest emotional status, with a fast deep link into logging.
-5. **Calm, Intuitive, Customizable UX:** Material 3 + Jetpack Compose (`:design_system`), Light & Dark themes, edge-to-edge layout, accessible copy, and customizable check-in reminder notifications.
+5. **Calm, Intuitive, Customizable UX:** Material 3 + Jetpack Compose (`:design_system`), Light & Dark themes, edge-to-edge layout, accessible copy, and customizable check-in reminder notifications in `:settings`.
 
 ---
 
 ## 2. Emotion Wheel & Scientific Foundation
 
-The emotion wheel and emoji clustering (`Constants.clusterOfEmotionsMap` in `:journal`) are grounded in peer-reviewed affective computing research:
+The emotion wheel and emoji clustering (`EmotionCatalog.clusterOfEmotionsMap` in `:repository`) are grounded in peer-reviewed affective computing research:
 
 - **Citation:** Kutsuzawa, G., Umemura, H., Eto, K., & Kobayashi, Y. (2022). *Classification of 74 facial emoji's emotional states on the valence-arousal axes.* **Scientific Reports**, 12, 398. https://www.nature.com/articles/s41598-021-04357-7 (DOI: `10.1038/s41598-021-04357-7`)
 - **Theoretical Model:** Russell's core affect model (valence × arousal axes, U-shaped distribution: high arousal at strong negative and strong positive extremes; low arousal near neutral).
@@ -25,14 +25,14 @@ The emotion wheel and emoji clustering (`Constants.clusterOfEmotionsMap` in `:jo
 | :---: | :--- | :--- | :---: |
 | **1** | Cluster 1 — Strong negative sentiment | Very low valence, high arousal (angry, fearful, distressed) | 12 |
 | **2** | Cluster 2 — Moderately negative sentiment | Low valence, moderate arousal (worried, pensive, sad) | 11 |
-| **3** | Clusters 3 & 4 combined (`// Neutral negative 3` & `// Neutral positive 4`) | Neutral/moderate valence, low arousal (calm, ambivalent, surprised) | 30 (18 + 12) |
+| **3** | Clusters 3 & 4 combined (`// Neutral negative 3` & `// Neutral positive 4`) | Neutral/moderate valence, low arousal (calm, ambivalent, surprised) | 30+ (neutral negative & neutral positive) |
 | **4** | Cluster 5 — Moderately positive sentiment | High valence, moderate arousal (contented, happy, warm) | 10 |
 | **5** | Cluster 6 — Strong positive sentiment | Very high valence, high arousal (elated, joyful, excited) | 11 |
 
 ### Scientific Rules
-- **Preserve Built-in Clusters:** Never arbitrarily move, drop, or recategorize the 74 built-in emojis in `Constants.clusterOfEmotionsMap`; their cluster membership reflects the published empirical model.
+- **Preserve Built-in Clusters:** Never arbitrarily move, drop, or recategorize the built-in emojis in `EmotionCatalog.clusterOfEmotionsMap`; their cluster membership reflects the published empirical model.
 - **Valence–Arousal Alignment:** Emotion wheel UX, semantic colors, and on-device emotional summaries must align with the valence–arousal axes (distinguishing negative/neutral/positive valence and low/high arousal extremes).
-- **Custom Emotions:** User-defined custom emotions must be stored in a dedicated Room entity (separate from the built-in `Constants.clusterOfEmotionsMap`) and assigned an explicit `emotionalLevel` (`1..5`) so they integrate cleanly with timelines and summaries.
+- **Custom Emotions:** User-defined custom emotions must be stored in a dedicated Room entity inside `:repository` (separate from the built-in `EmotionCatalog.clusterOfEmotionsMap`) and assigned an explicit `emotionalLevel` (`1..5`) so they integrate cleanly with timelines and summaries.
 
 ---
 
@@ -44,11 +44,11 @@ The emotion wheel and emoji clustering (`Constants.clusterOfEmotionsMap` in `:jo
 2. **Zero Sensitive Logging:**
    - **Never** log journal notes, user keystrokes, emoji selections, custom emotions, or DB rows via `android.util.Log`, `println`, or crash reporters.
 3. **Local-Only Storage & Backup Exclusion:**
-   - All journal data lives exclusively in Room (`mindTempus.db`) and private `SharedPreferences` (`app.conf`, `Context.MODE_PRIVATE`).
+   - All journal data lives exclusively in Room (`mindTempus.db`) and private `SharedPreferences` (`app.conf`, `Context.MODE_PRIVATE`), owned by `:repository`.
    - Both `app/src/main/res/xml/backup_rules.xml` (`<full-backup-content>`) and `app/src/main/res/xml/data_extraction_rules.xml` (`<cloud-backup>`) must exclude the database (`<exclude domain="database" path="." />`) so personal journals are never uploaded to cloud backup services.
 4. **Non-Destructive Database Evolution:**
    - **Never** call `.fallbackToDestructiveMigration(...)` on `MindTempusDataBase`.
-   - Always keep `exportSchema = true`, commit exported Room schema JSONs under `journal/schemas/`, and write explicit `Migration(N, N+1)` objects for every schema change.
+   - Always keep `exportSchema = true`, commit exported Room schema JSONs under `repository/schemas/`, and write explicit `Migration(N, N+1)` objects for every schema change.
 5. **No Secrets in VCS:**
    - Never commit `key.properties`, keystores (`*.jks`, `*.keystore`), `app/google-services.json`, or `app/mind-tempus.json`.
 
@@ -56,15 +56,23 @@ The emotion wheel and emoji clustering (`Constants.clusterOfEmotionsMap` in `:jo
 
 ## 4. Architecture & Module Map
 
-MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`):
+MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the dependency graph, MVI guide, and Architecture Decision Records (`ADR-001`–`ADR-004`). Every module also carries its own `README.md`.
 
 | Module | Package / Namespace | Responsibility |
 | :--- | :--- | :--- |
-| `:app` | `virtus.synergy.mindtempus` | Application entry point (`MindTempusApplication`, `MainActivity`), Koin bootstrap (`mainModule`), Navigation Compose host (`MainNavigationHost`, `NavDestination`), reminder notifications (`NotificationScheduler`, `NotificationBroadcastReceiver`), backup/extraction rules, and future Glance widget host/receiver. |
-| `:journal` | `virtus.synergy.journal` | Core domain & feature module: Room database (`MindTempusDataBase`, `JournalDao`, `JournalEntryTable`, `ZonedDateTimeTypeConverter`), Koin `journalModule`, `Constants.clusterOfEmotionsMap`, `*UseCase` interfaces & implementations (`JournalUseCase`, `SettingUseCase`), ViewModels, UI state classes, and feature screens (`JournalListScreen`, `EmotionsSelectorScreen`, `JournalEntryScreen`, `SettingsScreen`). |
+| `:app` | `virtus.synergy.mindtempus` | Composition root: `MindTempusApplication`, Koin bootstrap (`mainModule` + all feature/data modules), `MainActivity`, Navigation Compose host (`MainNavigationHost`, `NavDestination`), reminder notifications (`NotificationScheduler`, `NotificationBroadcastReceiver`), backup/extraction rules, and future Glance widget host. |
+| `:repository` | `virtus.synergy.repository` | Local-first data layer: Room database (`MindTempusDataBase`, `JournalDao`, `JournalEntryTable`, `ZonedDateTimeTypeConverter`, exported schemas), private `SharedPreferences` (`app.conf`), domain models (`JournalEntry`, `SettingsPreferences`), `EmotionCatalog`, Repository APIs (`JournalRepository`, `SettingsRepository`), and Koin `repositoryModule`. |
+| `:journal` | `virtus.synergy.journal` | Entry creation & editor feature ONLY: `EmotionsSelectorScreen`, `JournalEntryScreen`, rich-text formatting helpers (`HtmlVisualTransformation`, `PageRowInput`, `ToolsBottomBar`, `NoteParagraphCodec`), MVI contracts/ViewModels, and Koin `journalModule`. |
+| `:timeline` | `virtus.synergy.timeline` | Chronological entries listing and future on-device emotional summaries: `TimelineScreen`, `TimelineViewModel`, `TimelineContract`, and Koin `timelineModule`. |
+| `:settings` | `virtus.synergy.settings` | User preferences & configuration feature: `SettingsScreen`, `SettingsViewModel`, `SettingsContract`, and Koin `settingsModule`. |
 | `:design_system` | `virtus.synergy.design_system` | Feature-agnostic Material 3 UI library: theme tokens (`Color.kt`, `Theme.kt`, `Type.kt`, `Shape.kt`, `Defaults.kt`), reusable `MT*` Compose components, vector drawables, and localized string resources (`values/strings.xml`, `values-es/strings.xml`). |
-| `:core` | `virtus.synergy.core` | Lightweight shared Android/Kotlin utilities: date/time formatters (`DateFunctions.kt`), `Context` extensions (`ContextFunctions.kt`), safe error handling (`CatchFunctions.kt`), string helpers (`StringFunctions.kt`), `NotificationCreator`, and `DataClass` marker. |
+| `:core` | `virtus.synergy.core` | Lightweight shared Android/Kotlin utilities (`DateFunctions.kt`, `ContextFunctions.kt`, `CatchFunctions.kt`, `StringFunctions.kt`, `NotificationCreator`, `NotificationConstants`, `DataClass`) and pure-Kotlin MVI base abstractions (`MviViewModel`, `MviState`, `MviIntent`, `MviEffect`). |
 | `:analytics` | `virtus.synergy.analytics` | Anonymous structural event tracking wrapper around Firebase Analytics (`AnalyticsClientImpl` with `guest` user ID, `AnalyticsHandler`, Compose modifiers `flowTag`, `screenTag`, `elementTag`, `trackOnDisplay`, `trackableClick`). |
+
+### Module Boundary Rules
+- **No feature-to-feature dependencies:** `:journal`, `:timeline`, and `:settings` never depend on one another; cross-feature navigation is wired in `:app`'s `MainNavigationHost`.
+- **Single persistence owner:** Only `:repository` accesses Room and `SharedPreferences`. Feature modules consume repository interfaces (`JournalRepository`, `SettingsRepository`).
+- **Keep module READMEs current:** Whenever a module's responsibility or public API changes meaningfully, update its `<module>/README.md`.
 
 ---
 
@@ -72,8 +80,10 @@ MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`):
 
 - **SDK & Toolchain:** `minSdk = 28`, `compileSdk = 36`, `targetSdk = 36`, JVM toolchain **21**, Kotlin **2.2.0**, AGP **8.12.1**, Compose BOM **2025.06.01**, Room **2.7.2**, Koin **4.1.0**.
 - **Dependency Catalog:** Declare all dependency versions and artifacts in `gradle/libs.versions.toml` — never hardcode version numbers in module `build.gradle.kts` files.
-- **Architecture Pattern:** Unidirectional **MVVM + `*UseCase`** (interface + `*UseCaseImpl` bound in Koin `journalModule` / `mainModule`).
-  - Screens split into a stateful route wrapper (`<Name>Screen`, receiving `koinViewModel()` and navigation callbacks) and a stateless, previewable `<Name>Content` composable.
+- **Architecture Pattern (MVI):** Pure Kotlin Coroutines **Model–View–Intent** using `MviViewModel<S, I, E>` from `:core`:
+  - `<Feature>Contract.kt` defines immutable `<Feature>State : MviState`, sealed `<Feature>Intent : MviIntent`, and sealed `<Feature>Effect : MviEffect`.
+  - `<Feature>ViewModel.kt` extends `MviViewModel`, injects repositories from `:repository` (plus `ioDispatcher: CoroutineDispatcher = Dispatchers.IO` for deterministic testing), reduces state via `updateState { copy(...) }`, and emits one-shot side effects via `emitEffect(...)`.
+  - Screens split into a stateful route wrapper (`<Name>Screen`, collecting `state` with `collectAsStateWithLifecycle()` and handling `effects` in `LaunchedEffect`) and a stateless, previewable `<Name>Content(state, onIntent)` composable.
 - **Material 3 Only:** All new and refactored UI must use `androidx.compose.material3.*` and `:design_system` tokens/components. Do not add new `androidx.compose.material.*` (Material 2) imports (except `androidx.compose.material.icons.*`).
 - **Date & Time Handling:** Use `java.time.ZonedDateTime` and explicit `java.time.ZoneId` for all entry timestamps, timeline grouping, reminders, and world clock calculations. Never use `java.util.Date` or implicit millisecond arithmetic for calendar grouping.
 - **Code Style & Naming:** Follow `detekt.yaml` (`FunctionNaming` pattern `^[a-zA-Z][a-zA-Z0-9]*` — no underscores in function names, including tests).
@@ -83,7 +93,7 @@ MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`):
 
 ## 6. Feature Implementation Guidelines
 
-- **Design System First:** Build reusable stateless atoms, molecules, and organisms in `:design_system` using the `MT*` naming prefix and theme tokens before composing feature screens in `:journal`. See [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+- **Design System First:** Build reusable stateless atoms, molecules, and organisms in `:design_system` using the `MT*` naming prefix and theme tokens before composing feature screens. See [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
 - **Accessibility by Default:** Enforce `>= 48.dp` interactive touch targets, meaningful `contentDescription` / semantics for icons and custom controls, WCAG AA contrast in Light & Dark themes, and legibility at `1.3x` font scale.
 - **Offline & Local-First:** Every feature (logging, timeline, summaries, world time widget) must work 100% offline without network calls.
 - **Definition of Done:** Every completed backlog item must satisfy all 6 gates in [`docs/DEFINITION_OF_DONE.md`](docs/DEFINITION_OF_DONE.md) before checking it off in [`docs/BACKLOG.md`](docs/BACKLOG.md).
@@ -95,14 +105,11 @@ MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`):
 Run targeted Gradle tasks from the repository root:
 
 ```bash
-# Compile library modules and run :journal unit tests (works without google-services.json)
-./gradlew :core:assembleDebug :analytics:assembleDebug :design_system:assembleDebug :journal:assembleDebug :journal:testDebugUnitTest
+# Compile all library & feature modules and run unit tests (works without google-services.json)
+./gradlew :core:assembleDebug :analytics:assembleDebug :design_system:assembleDebug :repository:assembleDebug :journal:assembleDebug :timeline:assembleDebug :settings:assembleDebug :core:testDebugUnitTest :repository:testDebugUnitTest :journal:testDebugUnitTest :timeline:testDebugUnitTest :settings:testDebugUnitTest
 
 # Build the full debug APK (requires local app/google-services.json)
 ./gradlew :app:assembleDebug
-
-# Run all unit tests across library modules
-./gradlew :core:testDebugUnitTest :analytics:testDebugUnitTest :design_system:testDebugUnitTest :journal:testDebugUnitTest
 ```
 
 > **Note:** `app/build.gradle.kts` guards `key.properties` so debug builds do not require release signing credentials. Building `:app:assembleDebug` still requires a local `app/google-services.json` due to the `google-services` Gradle plugin.
@@ -112,14 +119,15 @@ Run targeted Gradle tasks from the repository root:
 ## 8. Documentation & Custom Skills
 
 ### Persistent Documentation (`docs/`)
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Multi-module structure, dependency graph, MVI guide, and ADRs (`ADR-001`–`ADR-004`).
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Layered `:design_system` architecture (Tokens → Atoms → Molecules → Organisms → Previews).
 - [`docs/DEFINITION_OF_DONE.md`](docs/DEFINITION_OF_DONE.md) — 6-gate release & PR quality checklist.
 - [`docs/BACKLOG.md`](docs/BACKLOG.md) — Prioritized roadmap across Epics 0–5 (`MT-001` through `MT-503`).
 
 ### Custom Agent Skills (`.agents/skills/`)
 - [`mindtempus-compose-component`](.agents/skills/mindtempus-compose-component/SKILL.md) — Authoring stateless Material 3 `MT*` components in `:design_system`.
-- [`mindtempus-feature-screen`](.agents/skills/mindtempus-feature-screen/SKILL.md) — Building MVVM + `*UseCase` + Koin + Navigation Compose feature screens.
-- [`mindtempus-room-migration`](.agents/skills/mindtempus-room-migration/SKILL.md) — Non-destructive Room schema evolution and migration testing.
+- [`mindtempus-feature-screen`](.agents/skills/mindtempus-feature-screen/SKILL.md) — Building MVI + `:repository` + Koin + Navigation Compose feature screens.
+- [`mindtempus-room-migration`](.agents/skills/mindtempus-room-migration/SKILL.md) — Non-destructive Room schema evolution and migration testing in `:repository`.
 - [`mindtempus-privacy-audit`](.agents/skills/mindtempus-privacy-audit/SKILL.md) — Static audit verifying local-first privacy invariants.
 - [`mindtempus-glance-widget`](.agents/skills/mindtempus-glance-widget/SKILL.md) — Building and wiring the offline Jetpack Glance World Time + Emotional Status widget.
 - [`mindtempus-verify-dod`](.agents/skills/mindtempus-verify-dod/SKILL.md) — Automated Definition of Done verification runbook.

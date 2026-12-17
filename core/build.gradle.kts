@@ -18,7 +18,11 @@ dependencies {
     implementation(libs.coreKtx)
     implementation(libs.coroutinesAndroid)
     implementation(libs.lifecycleRuntimeKtx)
+    api(libs.lifecycleViewModelKtx)
 
     implementation(platform(libs.firebaseBom))
     implementation(libs.firebaseCrashlyticsKtx)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.coroutinesTest)
 }

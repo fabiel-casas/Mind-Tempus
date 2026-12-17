@@ -88,10 +88,13 @@ play {
 dependencies {
 
     implementation(libs.activityCompose)
-    implementation(project(mapOf("path" to ":analytics")))
-    implementation(project(mapOf("path" to ":core")))
-    implementation(project(mapOf("path" to ":design_system")))
-    implementation(project(mapOf("path" to ":journal")))
+    implementation(project(":analytics"))
+    implementation(project(":core"))
+    implementation(project(":design_system"))
+    implementation(project(":repository"))
+    implementation(project(":journal"))
+    implementation(project(":timeline"))
+    implementation(project(":settings"))
 
     implementation(libs.accompanistPermissions)
     implementation(libs.appCompat)
