@@ -30,3 +30,6 @@ git-crypt-key
 /app/key.properties
 /key.properties
 /.agents/
+/repository/build
+/settings/build
+/timeline/build
