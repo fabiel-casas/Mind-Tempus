@@ -9,8 +9,8 @@ This document defines the layered Material 3 Compose architecture for the `:desi
 ```text
 Layer 4: Organisms  ──► components/organisms/  (MTEmotionWheel, MTJournalEntryCard, MTEmotionSummaryCard, MTMoodDistribution, MTWorldClockCard)
 Layer 3: Molecules  ──► components/molecules/  (MTTopAppBar, MTTimePickerDialog, MTSettingsRow, MTSectionHeader, MTTimeRangeSelector, MTEmptyState)
-Layer 2: Atoms      ──► components/atoms/      (MTButton, MTChip, MTSwitch, MTDivider, MTEmojiBadge, MTTextField)
-Layer 1: Tokens     ──► theme/tokens/          (ColorTokens, SpacingTokens, Typography, Shapes, Elevation)
+Layer 2: Atoms      ──► components/atoms/      (Buttons & FABs, Selection Controls, Surfaces & Cards, Inputs & Badges, Feedback & Indicators)
+Layer 1: Tokens     ──► theme/tokens/          (ColorTokens, EmotionColors, SpacingTokens, Typography, Shapes, Elevation)
 Preview Kit         ──► preview/MTPreviews.kt  (@MTComponentPreview: Light + Dark + 1.3x fontScale)
 ```
 
@@ -55,16 +55,33 @@ Address current typography issues (`titleLarge = 28.sp` larger than `headlineSma
 
 ---
 
-## Layer 2 — Atoms (`components/atoms/`)
+## Layer 2 — Foundational Atoms & Surfaces (`components/atoms/`)
 
-Low-level interactive and visual primitives with the `MT*` prefix:
+Opinionated, feature-agnostic Material 3 primitives with the `MT*` prefix designed around MindTempus's **Calm Wellness** visual language (soft pill/rounded geometry, tonal Material 3 surfaces with minimal drop shadows, generous `MindTempusTheme.spacing`, locked `>= 48.dp` interactive touch targets, and built-in anonymous structural analytics click tracking):
 
-- **`MTButton`** (`MTButton`, `MTOutlinedButton`, `MTTextButton`, `MTIconButton`, `MTFloatingActionButton`, `MTExtendedFloatingActionButton`) — Pure Material 3 wrappers preserving anonymous analytics click tracking (`currentAnalyticsEvent` + `AnalyticsHandler::trackEvent`) and enforcing `>= 48.dp` touch targets.
-- **`MTChip`** (`MTAssistChip`, `MTFilterChip`) — Pure Material 3 chips. **Remove all Material 2 (`androidx.compose.material.ChipDefaults` / `ExperimentalMaterialApi`) imports** and use `AssistChipDefaults.assistChipBorder(enabled = enabled)` / `FilterChipDefaults`.
-- **`MTSwitch`** — Pure Material 3 `Switch` with `currentAnalyticsEvent` properly wired to the modifier (fixing the current unused `event` state in `Switch.kt`).
-- **`MTDivider`** — Wrapper over Material 3 `HorizontalDivider` (replacing deprecated `Divider`) using `MaterialTheme.colorScheme.outlineVariant`.
-- **`MTEmojiBadge`** — Circular/rounded container rendering an emoji (or custom emotion glyph) tinted with the corresponding `MindTempusEmotionColors` level token and accessible `contentDescription`.
-- **`MTTextField`** — Material 3 outlined/filled text field supporting clear labels, helper/error states, and calm surfaces for custom emotions and search inputs.
+### 2.1 Buttons & FABs (`MTButtons.kt`)
+- **`MTButton`** — Opinionated MindTempus button with explicit `MTButtonStyle` (`Primary` filled, `Secondary` filled tonal, `Outlined`, `Text`), locked pill/rounded shape, `>= 48.dp` min height, `labelLarge` typography, optional leading icon, loading/disabled states, and automatic `currentAnalyticsEvent` tracking.
+- **`MTIconButton` & `MTIconToggleButton`** — `48.dp` minimum touch targets with localized `contentDescription`, clear selected/unselected tonal states, and analytics tracking.
+- **`MTFloatingActionButton` & `MTExtendedFloatingActionButton`** — Softly rounded Material 3 primary-container FABs using tonal elevation tokens and analytics tracking.
+
+### 2.2 Selection Controls (`MTSelectionControls.kt`, `MTChips.kt`)
+- **`MTRadioButton`** — MindTempus-styled Material 3 radio button with `>= 48.dp` interactive target, `primary` selected / `onSurfaceVariant` unselected tokens, and analytics tracking.
+- **`MTSwitch`** — Pure Material 3 `Switch` with `currentAnalyticsEvent` properly wired to the modifier (fixing the previously unused `event` state in `Switch.kt`).
+- **`MTCheckbox`** — Pure Material 3 `Checkbox` using MindTempus shape/color tokens and `>= 48.dp` touch target.
+- **`MTAssistChip` & `MTFilterChip`** — Pure Material 3 chips (**zero** Material 2 `ChipDefaults` / `ExperimentalMaterialApi` imports), using `AssistChipDefaults.assistChipBorder(enabled = enabled)` / `FilterChipDefaults`, calm pill corners, and analytics tracking.
+
+### 2.3 Surfaces & Containers (`MTSurfaces.kt`, `MTDivider.kt`)
+- **`MTSurface`** — Encapsulated Material 3 `Surface` with named tonal tiers (`MTSurfaceTone`: `Canvas`, `Low`, `Default`, `High`, `PrimaryContainer`) so every screen shares the same soft tonal hierarchy instead of ad-hoc background colors or heavy shadows.
+- **`MTCard`** — Opinionated MindTempus card with explicit `MTCardStyle` (`Tonal` default, `Outlined`, `Elevated`), large rounded corners (`MaterialTheme.shapes.large`), standard inner padding (`MindTempusTheme.spacing.md`), and clickable overload with `>= 48.dp` target and analytics tracking.
+- **`MTDivider`** — Wrapper over Material 3 `HorizontalDivider` using `MaterialTheme.colorScheme.outlineVariant` and subtle `1.dp` hairline thickness.
+
+### 2.4 Inputs & Badges (`MTTextField.kt`, `MTEmojiBadge.kt`)
+- **`MTTextField`** — Calm Material 3 outlined/filled text field with MindTempus rounded corners, label, placeholder, helper text, error state (with icon + supporting copy, never color alone), and optional leading/trailing icons.
+- **`MTEmojiBadge`** — Circular/soft-rounded container rendering an emoji or custom emotion glyph tinted with `MindTempusTheme.emotionColors.forLevel(level)` (`1..5`) and required accessible `contentDescription`.
+
+### 2.5 Feedback & Indicators (`MTIndicators.kt`)
+- **`MTProgressIndicator`** — Calm Material 3 circular and linear progress indicators (`MTCircularProgressIndicator`, `MTLinearProgressIndicator`) with rounded stroke caps and theme color tokens.
+- **`MTBadge`** — Compact pill tag / status badge (`MTBadgeTone`: `Neutral`, `Primary`, `Secondary`, `Emotion(level)`) pairing tonal container + on-container text contrast (`>= 4.5:1`) for counts, labels, and metadata chips.
 
 ---
 

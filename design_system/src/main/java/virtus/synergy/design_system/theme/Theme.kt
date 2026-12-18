@@ -10,8 +10,17 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalContext
-import com.google.android.material.color.DynamicColors
+import virtus.synergy.design_system.theme.tokens.DarkEmotionColors
+import virtus.synergy.design_system.theme.tokens.ElevationTokens
+import virtus.synergy.design_system.theme.tokens.LightEmotionColors
+import virtus.synergy.design_system.theme.tokens.LocalElevation
+import virtus.synergy.design_system.theme.tokens.LocalEmotionColors
+import virtus.synergy.design_system.theme.tokens.LocalSpacing
+import virtus.synergy.design_system.theme.tokens.MindTempusEmotionColors
+import virtus.synergy.design_system.theme.tokens.SpacingTokens
 
 private val DarkColorPalette = darkColorScheme(
     primary = md_theme_dark_primary,
@@ -77,23 +86,48 @@ private val LightColorPalette = lightColorScheme(
     onSurfaceVariant = md_theme_light_onSurfaceVariant,
 )
 
+object MindTempusTheme {
+    val spacing: SpacingTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalSpacing.current
+
+    val elevation: ElevationTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalElevation.current
+
+    val emotionColors: MindTempusEmotionColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalEmotionColors.current
+}
+
 @Composable
 fun MindTempusTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    // TODO check the user settings for the DynamicColors.isDynamicColorAvailable() otherwise use the default
     val colors = context.colorSchemeWithDynamicColors(
         darkTheme = darkTheme,
-        isDynamicColor = false
+        isDynamicColor = dynamicColor,
     )
-    MaterialTheme(
-        colorScheme = colors,
-        typography = Typography,
-        shapes = Shapes,
-        content = content
-    )
+    val emotionColors = if (darkTheme) DarkEmotionColors else LightEmotionColors
+
+    CompositionLocalProvider(
+        LocalSpacing provides SpacingTokens(),
+        LocalElevation provides ElevationTokens(),
+        LocalEmotionColors provides emotionColors,
+    ) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = Typography,
+            shapes = Shapes,
+            content = content,
+        )
+    }
 }
 
 fun Context.colorSchemeWithDynamicColors(
@@ -102,18 +136,14 @@ fun Context.colorSchemeWithDynamicColors(
 ): ColorScheme {
     val dynamicColor = isDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     return when {
-        dynamicColor && darkTheme -> {
-            dynamicDarkColorScheme(this)
-        }
-        dynamicColor && !darkTheme -> {
-            dynamicLightColorScheme(this)
-        }
+        dynamicColor && darkTheme -> dynamicDarkColorScheme(this)
+        dynamicColor && !darkTheme -> dynamicLightColorScheme(this)
         else -> colorScheme(darkTheme)
     }
 }
 
 fun colorScheme(
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
 ): ColorScheme {
     return when {
         isDarkTheme -> DarkColorPalette

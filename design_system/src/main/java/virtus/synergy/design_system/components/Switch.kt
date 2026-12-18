@@ -5,17 +5,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import virtus.synergy.analytics.AnalyticsEvent
 import virtus.synergy.analytics.AnalyticsHandler
+import virtus.synergy.analytics.ui.currentAnalyticsEvent
 
 /**
- *
- * Created on 12/05/2023.
+ * Pure Material 3 compatibility bridge for existing feature call sites.
+ * New screens should prefer `virtus.synergy.design_system.components.atoms.MTSwitch`.
  */
-
 @Composable
 fun MTSwitch(
     modifier: Modifier = Modifier,
@@ -26,15 +28,15 @@ fun MTSwitch(
     colors: SwitchColors = SwitchDefaults.colors(),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    val event = remember {
-        mutableStateOf<AnalyticsEvent?>(null)
-    }
+    var event by remember { mutableStateOf<AnalyticsEvent?>(null) }
     Switch(
-        modifier = modifier,
+        modifier = modifier.currentAnalyticsEvent { event = it },
         checked = checked,
-        onCheckedChange = {
-            event.value?.let(AnalyticsHandler::trackEvent)
-            onCheckedChange?.invoke(it)
+        onCheckedChange = onCheckedChange?.let { callback ->
+            { newValue ->
+                event?.let(AnalyticsHandler::trackEvent)
+                callback(newValue)
+            }
         },
         thumbContent = thumbContent,
         enabled = enabled,

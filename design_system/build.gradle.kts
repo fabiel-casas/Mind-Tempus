@@ -6,6 +6,10 @@ plugins {
 
 android {
     namespace = "virtus.synergy.design_system"
+    defaultConfig {
+        minSdk = 28
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -30,7 +34,6 @@ dependencies {
     implementation(libs.composeNavigation)
     implementation(libs.composeUi)
     implementation(libs.composeConstraintLayout)
-    implementation(libs.composeMaterial)
     implementation(libs.composeMaterial3)
     implementation(libs.composeMaterial3WindowSizeClass)
     implementation(libs.composeUiToolingPreview)
@@ -38,4 +41,9 @@ dependencies {
 
     debugImplementation(libs.composeUiTooling)
     debugImplementation(libs.composeUiTestManifest)
+
+    testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.composeBom))
+    androidTestImplementation(libs.composeUiTestJunit4)
+    androidTestImplementation(libs.androidxTestJunit)
 }

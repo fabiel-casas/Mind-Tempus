@@ -4,8 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material.ChipDefaults
-import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -21,6 +21,7 @@ import androidx.compose.material3.FloatingActionButtonElevation
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,13 +34,13 @@ import androidx.compose.ui.graphics.Shape
 import virtus.synergy.analytics.AnalyticsEvent
 import virtus.synergy.analytics.AnalyticsHandler
 import virtus.synergy.analytics.ui.currentAnalyticsEvent
+import virtus.synergy.design_system.theme.MindTempusTheme
 
 /**
- *
- * Created on 12/05/2023.
+ * Pure Material 3 compatibility bridges for existing feature call sites.
+ * New screens should prefer the opinionated atoms under
+ * `virtus.synergy.design_system.components.atoms`.
  */
-
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun MTAssistChip(
     onClick: () -> Unit,
@@ -48,17 +49,17 @@ fun MTAssistChip(
     enabled: Boolean = true,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
-    shape: Shape = AssistChipDefaults.shape,
+    shape: Shape = CircleShape,
     colors: ChipColors = AssistChipDefaults.assistChipColors(),
     elevation: ChipElevation? = AssistChipDefaults.assistChipElevation(),
-    border: BorderStroke? = ChipDefaults.outlinedBorder,
+    border: BorderStroke? = AssistChipDefaults.assistChipBorder(enabled = enabled),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    var event by remember {
-        mutableStateOf<AnalyticsEvent?>(null)
-    }
+    var event by remember { mutableStateOf<AnalyticsEvent?>(null) }
     AssistChip(
-        modifier = modifier.currentAnalyticsEvent { event = it },
+        modifier = modifier
+            .defaultMinSize(minHeight = MindTempusTheme.spacing.minTouchTarget)
+            .currentAnalyticsEvent { event = it },
         onClick = {
             event?.let(AnalyticsHandler::trackEvent)
             onClick()
@@ -71,7 +72,7 @@ fun MTAssistChip(
         colors = colors,
         elevation = elevation,
         border = border,
-        interactionSource = interactionSource
+        interactionSource = interactionSource,
     )
 }
 
@@ -79,16 +80,16 @@ fun MTAssistChip(
 fun MTExtendedFloatingActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = FloatingActionButtonDefaults.extendedFabShape,
-    containerColor: Color = FloatingActionButtonDefaults.containerColor,
+    shape: Shape = CircleShape,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = contentColorFor(containerColor),
-    elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(),
+    elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(
+        defaultElevation = MindTempusTheme.elevation.level2,
+    ),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable RowScope.() -> Unit,
 ) {
-    var event by remember {
-        mutableStateOf<AnalyticsEvent?>(null)
-    }
+    var event by remember { mutableStateOf<AnalyticsEvent?>(null) }
     ExtendedFloatingActionButton(
         modifier = modifier.currentAnalyticsEvent { event = it },
         onClick = {
@@ -100,7 +101,7 @@ fun MTExtendedFloatingActionButton(
         contentColor = contentColor,
         elevation = elevation,
         interactionSource = interactionSource,
-        content = content
+        content = content,
     )
 }
 
@@ -108,10 +109,12 @@ fun MTExtendedFloatingActionButton(
 fun MTFloatingActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = FloatingActionButtonDefaults.shape,
-    containerColor: Color = FloatingActionButtonDefaults.containerColor,
+    shape: Shape = MaterialTheme.shapes.large,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = contentColorFor(containerColor),
-    elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(),
+    elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(
+        defaultElevation = MindTempusTheme.elevation.level2,
+    ),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit,
 ) {
@@ -127,7 +130,7 @@ fun MTFloatingActionButton(
         contentColor = contentColor,
         elevation = elevation,
         interactionSource = interactionSource,
-        content = content
+        content = content,
     )
 }
 
@@ -136,17 +139,19 @@ fun MTButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ButtonDefaults.shape,
+    shape: Shape = CircleShape,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
     elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
     border: BorderStroke? = null,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    content: @Composable RowScope.() -> Unit
+    content: @Composable RowScope.() -> Unit,
 ) {
     var event by remember { mutableStateOf<AnalyticsEvent?>(null) }
     Button(
-        modifier = modifier.currentAnalyticsEvent { event = it },
+        modifier = modifier
+            .defaultMinSize(minHeight = MindTempusTheme.spacing.minTouchTarget)
+            .currentAnalyticsEvent { event = it },
         onClick = {
             event?.let(AnalyticsHandler::trackEvent)
             onClick()
@@ -158,7 +163,7 @@ fun MTButton(
         border = border,
         contentPadding = contentPadding,
         interactionSource = interactionSource,
-        content = content
+        content = content,
     )
 }
 
@@ -169,11 +174,14 @@ fun MTIconButton(
     enabled: Boolean = true,
     colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     var event by remember { mutableStateOf<AnalyticsEvent?>(null) }
+    val minTouch = MindTempusTheme.spacing.minTouchTarget
     IconButton(
-        modifier = modifier.currentAnalyticsEvent { event = it },
+        modifier = modifier
+            .defaultMinSize(minWidth = minTouch, minHeight = minTouch)
+            .currentAnalyticsEvent { event = it },
         onClick = {
             event?.let(AnalyticsHandler::trackEvent)
             onClick()
@@ -181,6 +189,6 @@ fun MTIconButton(
         enabled = enabled,
         colors = colors,
         interactionSource = interactionSource,
-        content = content
+        content = content,
     )
 }
