@@ -96,7 +96,7 @@ MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See
 - **Design System First:** Build reusable stateless atoms, molecules, and organisms in `:design_system` using the `MT*` naming prefix and theme tokens before composing feature screens. See [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
 - **Accessibility by Default:** Enforce `>= 48.dp` interactive touch targets, meaningful `contentDescription` / semantics for icons and custom controls, WCAG AA contrast in Light & Dark themes, and legibility at `1.3x` font scale.
 - **Offline & Local-First:** Every feature (logging, timeline, summaries, world time widget) must work 100% offline without network calls.
-- **Definition of Done:** Every completed backlog item must satisfy all 6 gates in [`docs/DEFINITION_OF_DONE.md`](docs/DEFINITION_OF_DONE.md) before checking it off in [`docs/BACKLOG.md`](docs/BACKLOG.md).
+- **Definition of Done:** Every completed backlog item must satisfy all 6 gates in [`docs/DEFINITION_OF_DONE.md`](docs/DEFINITION_OF_DONE.md) before moving its card to `Done` on the [MindTempus Trello board](https://trello.com/b/PrUGpl2h/mindtempus) via [`mindtempus-trello-backlog`](.agents/skills/mindtempus-trello-backlog/SKILL.md).
 
 ---
 
@@ -122,9 +122,10 @@ Run targeted Gradle tasks from the repository root:
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Multi-module structure, dependency graph, MVI guide, and ADRs (`ADR-001`–`ADR-004`).
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Layered `:design_system` architecture (Tokens → Atoms → Molecules → Organisms → Previews).
 - [`docs/DEFINITION_OF_DONE.md`](docs/DEFINITION_OF_DONE.md) — 6-gate release & PR quality checklist.
-- [`docs/BACKLOG.md`](docs/BACKLOG.md) — Prioritized roadmap across Epics 0–5 (`MT-001` through `MT-503`).
+- **Product & Engineering Backlog:** Managed on Trello ([MindTempus board](https://trello.com/b/PrUGpl2h/mindtempus)) across `Backlog` (with `Needs Refinement` label), `Ready`, `In Progress`, and `Done` — use [`mindtempus-trello-backlog`](.agents/skills/mindtempus-trello-backlog/SKILL.md) to read or update tasks without bloating context.
 
 ### Custom Agent Skills (`.agents/skills/`)
+- [`mindtempus-trello-backlog`](.agents/skills/mindtempus-trello-backlog/SKILL.md) — Reading, refining, creating, and updating MindTempus backlog cards (`MT-XXX`) on Trello.
 - [`mindtempus-compose-component`](.agents/skills/mindtempus-compose-component/SKILL.md) — Authoring stateless Material 3 `MT*` components in `:design_system`.
 - [`mindtempus-feature-screen`](.agents/skills/mindtempus-feature-screen/SKILL.md) — Building MVI + `:repository` + Koin + Navigation Compose feature screens.
 - [`mindtempus-room-migration`](.agents/skills/mindtempus-room-migration/SKILL.md) — Non-destructive Room schema evolution and migration testing in `:repository`.

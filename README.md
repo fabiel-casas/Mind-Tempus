@@ -26,7 +26,7 @@ All journal entries and preferences stay strictly on the user's device — zero 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Multi-module structure, MVI guide, and Architecture Decision Records (ADRs).
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Layered Material 3 `:design_system` architecture.
 - [`docs/DEFINITION_OF_DONE.md`](docs/DEFINITION_OF_DONE.md) — 6-gate engineering & privacy quality checklist.
-- [`docs/BACKLOG.md`](docs/BACKLOG.md) — Prioritized product & engineering roadmap.
+- [MindTempus Trello Board](https://trello.com/b/PrUGpl2h/mindtempus) — Prioritized product & engineering backlog (`Backlog`, `Ready`, `In Progress`, `Done`).
 - [`AGENTS.md`](AGENTS.md) — Engineering conventions, scientific basis, and privacy rules.
 
 ---

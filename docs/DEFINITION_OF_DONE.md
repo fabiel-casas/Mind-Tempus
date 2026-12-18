@@ -44,4 +44,4 @@ A backlog item (`MT-XXX`) is only **Done** when it satisfies all applicable gate
 - [ ] Verification commands pass cleanly:
   - `./gradlew :core:assembleDebug :analytics:assembleDebug :design_system:assembleDebug :repository:assembleDebug :journal:assembleDebug :timeline:assembleDebug :settings:assembleDebug :core:testDebugUnitTest :repository:testDebugUnitTest :journal:testDebugUnitTest :timeline:testDebugUnitTest :settings:testDebugUnitTest`
   - `./gradlew :app:assembleDebug` (when `app/google-services.json` is present locally)
-- [ ] [`docs/BACKLOG.md`](BACKLOG.md) is updated to reflect completed ticket(s).
+- [ ] The completed `MT-XXX` card is updated and moved to `Done` on the [MindTempus Trello board](https://trello.com/b/PrUGpl2h/mindtempus) using [`mindtempus-trello-backlog`](../.agents/skills/mindtempus-trello-backlog/SKILL.md).
