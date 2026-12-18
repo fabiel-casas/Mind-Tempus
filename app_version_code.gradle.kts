@@ -1,2 +1,2 @@
-val appVersionCode by extra { 70 }
-val appVersionName by extra { "0.0.6" }
+val appVersionCode by extra { 71 }
+val appVersionName by extra { "26.12.17" }
