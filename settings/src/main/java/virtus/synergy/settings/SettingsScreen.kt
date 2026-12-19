@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -41,10 +39,14 @@ import virtus.synergy.analytics.ui.elementTag
 import virtus.synergy.analytics.ui.flowTag
 import virtus.synergy.analytics.ui.screenTag
 import virtus.synergy.design_system.R
-import virtus.synergy.design_system.components.MTAssistChip
-import virtus.synergy.design_system.components.MTSwitch
 import virtus.synergy.design_system.components.NavigationTopAppBar
 import virtus.synergy.design_system.components.alertDatePicker
+import virtus.synergy.design_system.components.atoms.MTAssistChip
+import virtus.synergy.design_system.components.atoms.MTCard
+import virtus.synergy.design_system.components.atoms.MTCardStyle
+import virtus.synergy.design_system.components.atoms.MTDivider
+import virtus.synergy.design_system.components.atoms.MTSwitch
+import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -102,11 +104,14 @@ fun SettingsContent(
     state: SettingsState,
     onIntent: (SettingsIntent) -> Unit,
 ) {
+    val spacing = MindTempusTheme.spacing
+
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
             .flowTag("settings")
             .screenTag("mainSettings"),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             NavigationTopAppBar(
                 title = stringResource(R.string.mind_tempus_settings),
@@ -117,45 +122,51 @@ fun SettingsContent(
             Column(
                 modifier = Modifier
                     .padding(contentPadding)
-                    .padding(horizontal = 16.dp)
-                    .fillMaxSize()
+                    .padding(spacing.md)
+                    .fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
-                SwitchComponent(
-                    isPermissionGranted = state.isNotificationPermissionGranted,
-                    onSwitchChange = { isChecked ->
-                        onIntent(SettingsIntent.NotificationSwitchToggled(isChecked))
+                MTCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MTCardStyle.Tonal,
+                ) {
+                    SwitchComponent(
+                        isPermissionGranted = state.isNotificationPermissionGranted,
+                        onSwitchChange = { isChecked ->
+                            onIntent(SettingsIntent.NotificationSwitchToggled(isChecked))
+                        },
+                    )
+                    if (state.isNotificationPermissionGranted) {
+                        MTDivider(modifier = Modifier.padding(vertical = spacing.xs))
+                        val datePicker = alertDatePicker(
+                            currentZonedDateTime = state.notificationTime,
+                            onTimeSelected = { selectedTime ->
+                                onIntent(SettingsIntent.NotificationTimeSelected(selectedTime))
+                            },
+                        )
+                        ButtonItemComponent(
+                            modifier = Modifier.elementTag("notificationTime"),
+                            onClick = { datePicker.show() },
+                            time = state.notificationDisplayTime,
+                            itemName = stringResource(R.string.settings_screen_button_notification_time),
+                        )
                     }
-                )
-                if (state.isNotificationPermissionGranted) {
-                    HorizontalDivider()
-                    val datePicker = alertDatePicker(
-                        currentZonedDateTime = state.notificationTime,
+                    MTDivider(modifier = Modifier.padding(vertical = spacing.xs))
+                    val emojiDatePicker = alertDatePicker(
+                        currentZonedDateTime = state.emojiTime,
                         onTimeSelected = { selectedTime ->
-                            onIntent(SettingsIntent.NotificationTimeSelected(selectedTime))
+                            onIntent(SettingsIntent.EmojiTimeSelected(selectedTime))
                         },
                     )
                     ButtonItemComponent(
-                        modifier = Modifier.elementTag("notificationTime"),
-                        onClick = { datePicker.show() },
-                        time = state.notificationDisplayTime,
-                        itemName = stringResource(R.string.settings_screen_button_notification_time)
+                        modifier = Modifier.elementTag("emojiExpTime"),
+                        onClick = { emojiDatePicker.show() },
+                        time = state.emojiDisplayTime,
+                        itemName = stringResource(R.string.settings_screen_button_emoji_time),
                     )
-                    HorizontalDivider()
                 }
-                val emojiDatePicker = alertDatePicker(
-                    currentZonedDateTime = state.emojiTime,
-                    onTimeSelected = { selectedTime ->
-                        onIntent(SettingsIntent.EmojiTimeSelected(selectedTime))
-                    },
-                )
-                ButtonItemComponent(
-                    modifier = Modifier.elementTag("emojiExpTime"),
-                    onClick = { emojiDatePicker.show() },
-                    time = state.emojiDisplayTime,
-                    itemName = stringResource(R.string.settings_screen_button_emoji_time)
-                )
             }
-        }
+        },
     )
 }
 
@@ -166,10 +177,11 @@ private fun ButtonItemComponent(
     onClick: () -> Unit,
     time: String,
 ) {
+    val spacing = MindTempusTheme.spacing
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -179,21 +191,16 @@ private fun ButtonItemComponent(
             modifier = Modifier.requiredSize(24.dp),
             colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(spacing.sm))
         Text(
             modifier = Modifier.weight(1f),
             text = itemName,
             style = MaterialTheme.typography.bodyLarge,
         )
         MTAssistChip(
-            modifier = modifier,
+            label = time,
             onClick = onClick,
-            label = {
-                Text(
-                    text = time,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+            modifier = modifier,
         )
     }
 }
@@ -203,10 +210,11 @@ private fun SwitchComponent(
     isPermissionGranted: Boolean,
     onSwitchChange: (Boolean) -> Unit,
 ) {
+    val spacing = MindTempusTheme.spacing
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 18.dp),
+            .padding(vertical = spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -216,21 +224,21 @@ private fun SwitchComponent(
             modifier = Modifier.requiredSize(24.dp),
             colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(spacing.sm))
         Text(
             modifier = Modifier.weight(1f),
             text = stringResource(R.string.settings_screen_switch_push_notifications),
             style = MaterialTheme.typography.bodyLarge,
         )
         MTSwitch(
-            modifier = Modifier.elementTag("permissions", ElementType.SWITCH),
             checked = isPermissionGranted,
-            onCheckedChange = onSwitchChange
+            onCheckedChange = onSwitchChange,
+            modifier = Modifier.elementTag("permissions", ElementType.SWITCH),
         )
     }
 }
 
-@Preview
+@MTComponentPreview
 @Composable
 private fun SettingsContentPreview() {
     MindTempusTheme {

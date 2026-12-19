@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
@@ -29,8 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import virtus.synergy.analytics.ui.elementTag
@@ -38,8 +35,9 @@ import virtus.synergy.analytics.ui.flowTag
 import virtus.synergy.analytics.ui.screenTag
 import virtus.synergy.analytics.ui.trackOnDisplay
 import virtus.synergy.design_system.R
-import virtus.synergy.design_system.components.MTIconButton
 import virtus.synergy.design_system.components.NavigationTopAppBar
+import virtus.synergy.design_system.components.atoms.MTIconButton
+import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
 import virtus.synergy.journal.ui.PageRowInput
 import virtus.synergy.journal.ui.TextEditorTools
@@ -90,17 +88,14 @@ fun JournalEntryScreenContent(
                 onBackAction = { onIntent(JournalDetailsIntent.BackClicked) },
                 actions = {
                     MTIconButton(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = stringResource(id = R.string.emotional_status_save),
+                        onClick = { onIntent(JournalDetailsIntent.SaveClicked) },
                         modifier = Modifier.elementTag("save"),
-                        onClick = { onIntent(JournalDetailsIntent.SaveClicked) }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = stringResource(id = R.string.emotional_status_save)
-                        )
-                    }
+                    )
                 },
                 colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
         },
@@ -113,7 +108,7 @@ fun JournalEntryScreenContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    .padding(paddingValues),
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     JournalPage(
@@ -137,10 +132,10 @@ fun JournalEntryScreenContent(
                     journalToolsState = state.paragraphTools,
                     onToolAction = { tool ->
                         onIntent(JournalDetailsIntent.ToolActionSelected(tool))
-                    }
+                    },
                 )
             }
-        }
+        },
     )
 }
 
@@ -153,7 +148,7 @@ fun JournalPage(
     onNewRowAdded: (index: Int) -> Unit = {},
 ) {
     LazyColumn(
-        modifier = modifier.padding(horizontal = 8.dp),
+        modifier = modifier.padding(horizontal = MindTempusTheme.spacing.sm),
     ) {
         itemsIndexed(paragraphs, key = { _, item -> item.index }) { index, paragraph ->
             PageRowInput(
@@ -167,18 +162,18 @@ fun JournalPage(
                 onParagraphFocusChanged = { isFocused ->
                     onParagraphFocusChanged(
                         paragraph.copy(isFocused = isFocused),
-                        paragraph.textFieldValue.selection
+                        paragraph.textFieldValue.selection,
                     )
                 },
                 onAddNewRow = {
                     onNewRowAdded(index)
-                }
+                },
             )
         }
     }
 }
 
-@PreviewScreenSizes
+@MTComponentPreview
 @Composable
 private fun JournalContentPreview() {
     MindTempusTheme {
@@ -190,16 +185,16 @@ private fun JournalContentPreview() {
                         Paragraph(
                             isTitle = true,
                             data = "Title",
-                            textFieldValue = TextFieldValue("Title")
+                            textFieldValue = TextFieldValue("Title"),
                         ),
                         Paragraph(
                             data = "Body",
-                            textFieldValue = TextFieldValue("Body")
-                        )
+                            textFieldValue = TextFieldValue("Body"),
+                        ),
                     ),
                     emoji = "\uD83D\uDE0A",
-                    emotionalIndex = 5
-                )
+                    emotionalIndex = 5,
+                ),
             ),
             onIntent = {},
         )

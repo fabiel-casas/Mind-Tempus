@@ -1,6 +1,5 @@
 package virtus.synergy.journal.screens.journal.entries
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,35 +17,47 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import virtus.synergy.design_system.components.NavigationTopAppBar
+import virtus.synergy.design_system.components.atoms.MTAssistChip
+import virtus.synergy.design_system.components.atoms.MTBadge
+import virtus.synergy.design_system.components.atoms.MTBadgeTone
+import virtus.synergy.design_system.components.atoms.MTButton
+import virtus.synergy.design_system.components.atoms.MTButtonStyle
+import virtus.synergy.design_system.components.atoms.MTCard
+import virtus.synergy.design_system.components.atoms.MTCardStyle
+import virtus.synergy.design_system.components.atoms.MTDivider
+import virtus.synergy.design_system.components.atoms.MTIconButton
+import virtus.synergy.design_system.components.atoms.MTSurface
+import virtus.synergy.design_system.components.atoms.MTSurfaceTone
+import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
 
-// --- Contract Data (Provided by User) ---
-
-enum class Emotion(val label: String) {
-    AWFUL("Awful"), BAD("Bad"), MEH("Meh"), GOOD("Good"), GREAT("Great")
+enum class Emotion(val label: String, val level: Int) {
+    AWFUL("Awful", 1),
+    BAD("Bad", 2),
+    MEH("Meh", 3),
+    GOOD("Good", 4),
+    GREAT("Great", 5),
 }
 
 sealed interface EntryBlock {
@@ -62,7 +73,7 @@ data class MindLogState(
     val rankedItems: List<String> = emptyList(),
     val journalBlocks: List<EntryBlock> = listOf(EntryBlock.Text(id = "initial_text", text = "")),
     val hasMicPermission: Boolean = false,
-    val isRecording: Boolean = false
+    val isRecording: Boolean = false,
 )
 
 data class MindLogActions(
@@ -79,24 +90,23 @@ data class MindLogActions(
     val onToggleVoiceRecording: () -> Unit = {},
     val onAddVoiceNoteBlock: (voiceNote: EntryBlock.VoiceNote) -> Unit = {},
     val onSaveEntryClicked: () -> Unit = {},
-    val onBackClicked: () -> Unit = {}
+    val onBackClicked: () -> Unit = {},
 )
-
-// --- UI Implementation ---
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MindLogScreen(
     state: MindLogState,
     actions: MindLogActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    // Handle Emotion Bottom Sheet
+    val spacing = MindTempusTheme.spacing
+
     if (state.isEmotionSheetVisible) {
         EmotionBottomSheet(
             selectedEmotion = state.selectedEmotion,
             onEmotionSelected = actions.onEmotionSelected,
-            onDismiss = actions.onEmotionSheetDismissed
+            onDismiss = actions.onEmotionSheetDismissed,
         )
     }
 
@@ -104,42 +114,34 @@ fun MindLogScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { MindLogTopBar(actions) },
-        bottomBar = { MindLogBottomTools(state, actions) }
+        bottomBar = { MindLogBottomTools(state, actions) },
     ) { innerPadding ->
-        // UNIFIED LAZY COLUMN: Prevents nested scrolling issues between the RankList and the Block Editor
         LazyColumn(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg),
         ) {
-
-            // 1. Meta Section (Title & Emotion Trigger)
             item {
                 MindLogMetaHeader(state, actions)
             }
 
-            // 2. Ranked Focus Section
-            if (state.rankedItems.isNotEmpty() || true) { // Optional: Hide if empty depending on UX
-                item {
-                    RankedFocusSection(state.rankedItems, actions)
-                }
+            item {
+                RankedFocusSection(state.rankedItems, actions)
             }
 
-            // 3. Block Editor (Notion-Style)
             item {
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+                MTDivider(modifier = Modifier.padding(vertical = spacing.sm))
             }
 
             itemsIndexed(items = state.journalBlocks, key = { _, block -> block.id }) { _, block ->
                 BlockEditorItem(
                     block = block,
-                    actions = actions
+                    actions = actions,
                 )
             }
 
-            // Padding at the bottom for comfortable typing above the keyboard
             item { Spacer(modifier = Modifier.height(120.dp)) }
         }
     }
@@ -147,14 +149,14 @@ fun MindLogScreen(
 
 @Composable
 private fun MindLogMetaHeader(state: MindLogState, actions: MindLogActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Notion-style seamless Title input
+    val spacing = MindTempusTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         BasicTextField(
             value = state.title,
             onValueChange = actions.onTitleChanged,
             textStyle = MaterialTheme.typography.headlineMedium.copy(
                 color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             decorationBox = { innerTextField ->
@@ -163,117 +165,74 @@ private fun MindLogMetaHeader(state: MindLogState, actions: MindLogActions) {
                         text = "Entry Title...",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.outlineVariant,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                 }
                 innerTextField()
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .clip(MaterialTheme.shapes.small)
-                .clickable { actions.onEmotionSelectorClicked() }
-                .padding(vertical = 4.dp, horizontal = 8.dp)
-        ) {
-            Icon(
-                painter = painterResource(id = android.R.drawable.ic_menu_today), // Replace with Mood Icon
-                contentDescription = "Emotion",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = state.selectedEmotion?.label ?: "Add Emotion",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium
-            )
-        }
+        MTAssistChip(
+            label = state.selectedEmotion?.label ?: "Add Emotion",
+            onClick = actions.onEmotionSelectorClicked,
+        )
     }
 }
 
 @Composable
 private fun RankedFocusSection(items: List<String>, actions: MindLogActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val spacing = MindTempusTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         Text(
             text = "RANKED FOCUS",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         items.forEachIndexed { index, itemText ->
             RankedFocusItem(
                 number = (index + 1).toString().padStart(2, '0'),
                 title = itemText,
-                onDelete = { actions.onRankItemDeleted(index) }
+                onDelete = { actions.onRankItemDeleted(index) },
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .clickable { actions.onRankItemAdded("New Focus Item") } // Hook up to actual input logic
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                painter = painterResource(id = android.R.drawable.ic_input_add),
-                contentDescription = "Add Focus",
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "Add focus item",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        MTButton(
+            text = "Add focus item",
+            onClick = { actions.onRankItemAdded("New Focus Item") },
+            style = MTButtonStyle.Text,
+            leadingIcon = Icons.Default.Add,
+        )
     }
 }
 
 @Composable
 private fun RankedFocusItem(number: String, title: String, onDelete: () -> Unit) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
-        modifier = Modifier.fillMaxWidth()
+    val spacing = MindTempusTheme.spacing
+    MTCard(
+        style = MTCardStyle.Outlined,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = number,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            MTBadge(
+                text = number,
+                tone = MTBadgeTone.Neutral,
+            )
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
+            MTIconButton(onClick = onDelete) {
                 Icon(
                     painter = painterResource(id = android.R.drawable.ic_menu_delete),
                     contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.outline
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -282,6 +241,7 @@ private fun RankedFocusItem(number: String, title: String, onDelete: () -> Unit)
 
 @Composable
 private fun BlockEditorItem(block: EntryBlock, actions: MindLogActions) {
+    val spacing = MindTempusTheme.spacing
     when (block) {
         is EntryBlock.Text -> {
             BasicTextField(
@@ -289,7 +249,7 @@ private fun BlockEditorItem(block: EntryBlock, actions: MindLogActions) {
                 onValueChange = { newText -> actions.onTextBlockContentChanged(block.id, newText) },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onBackground,
-                    lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
+                    lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
                 ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { innerTextField ->
@@ -298,25 +258,24 @@ private fun BlockEditorItem(block: EntryBlock, actions: MindLogActions) {
                             Text(
                                 text = "Start typing...",
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.outlineVariant
+                                color = MaterialTheme.colorScheme.outlineVariant,
                             )
                         }
                         innerTextField()
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
+
         is EntryBlock.VoiceNote -> {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.fillMaxWidth()
+            MTCard(
+                style = MTCardStyle.Tonal,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
                 ) {
                     Icon(
                         painter = painterResource(id = android.R.drawable.ic_media_play),
@@ -325,30 +284,30 @@ private fun BlockEditorItem(block: EntryBlock, actions: MindLogActions) {
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondary)
-                            .padding(8.dp)
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(spacing.sm),
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Voice Note",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         if (!block.transcription.isNullOrBlank()) {
                             Text(
                                 text = block.transcription,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                    IconButton(onClick = { actions.onBlockDeleted(block.id) }) {
+                    MTIconButton(onClick = { actions.onBlockDeleted(block.id) }) {
                         Icon(
                             painter = painterResource(id = android.R.drawable.ic_menu_close_clear_cancel),
                             contentDescription = "Remove block",
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -360,79 +319,61 @@ private fun BlockEditorItem(block: EntryBlock, actions: MindLogActions) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MindLogTopBar(actions: MindLogActions) {
-    TopAppBar(
-        title = {
-            Text(
-                text = "Log Entry",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
+    NavigationTopAppBar(
+        title = "Log Entry",
+        onBackAction = actions.onBackClicked,
+        actions = {
+            MTIconButton(
+                imageVector = Icons.Default.Check,
+                contentDescription = "Save",
+                onClick = actions.onSaveEntryClicked,
+                tint = MaterialTheme.colorScheme.primary,
             )
         },
-        navigationIcon = {
-            IconButton(onClick = actions.onBackClicked) {
-                Icon(
-                    painter = painterResource(id = android.R.drawable.ic_media_previous), // Replace w/ actual back icon
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        actions = {
-            IconButton(
-                onClick = actions.onSaveEntryClicked,
-                modifier = Modifier
-                    .padding(end = 8.dp)
-                    .shadow(4.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-            ) {
-                Icon(
-                    painter = painterResource(id = android.R.drawable.ic_menu_save),
-                    contentDescription = "Save",
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+        ),
     )
 }
 
 @Composable
 private fun MindLogBottomTools(state: MindLogState, actions: MindLogActions) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        shadowElevation = 8.dp
-    ) {
+    val spacing = MindTempusTheme.spacing
+    MTSurface(tone = MTSurfaceTone.Low) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = spacing.md, vertical = spacing.sm),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Text Formatting Dummy Icons
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 IconTool(android.R.drawable.ic_menu_sort_by_size, "Format")
                 IconTool(android.R.drawable.ic_menu_gallery, "Image")
 
-                HorizontalDivider(
-                    modifier = Modifier
-                        .size(width = 1.dp, height = 24.dp)
-                        .padding(horizontal = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-
-                // Voice Recording Toggle
-                IconButton(
+                MTIconButton(
                     onClick = actions.onToggleVoiceRecording,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (state.isRecording) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)
+                        .background(
+                            if (state.isRecording) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                        ),
                 ) {
                     Icon(
                         painter = painterResource(id = android.R.drawable.ic_btn_speak_now),
                         contentDescription = "Record Voice",
-                        tint = if (state.isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (state.isRecording) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
             }
@@ -442,11 +383,11 @@ private fun MindLogBottomTools(state: MindLogState, actions: MindLogActions) {
 
 @Composable
 private fun IconTool(resId: Int, desc: String) {
-    IconButton(onClick = { /* Not in contract, design only */ }) {
+    MTIconButton(onClick = {}) {
         Icon(
             painter = painterResource(id = resId),
             contentDescription = desc,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -456,67 +397,73 @@ private fun IconTool(resId: Int, desc: String) {
 private fun EmotionBottomSheet(
     selectedEmotion: Emotion?,
     onEmotionSelected: (Emotion) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val spacing = MindTempusTheme.spacing
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg),
         ) {
             Text(
                 text = "How are you feeling?",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Emotion.values().forEach { emotion ->
+                Emotion.entries.forEach { emotion ->
                     val isSelected = selectedEmotion == emotion
-                    val color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    val pair = MindTempusTheme.emotionColors.forLevel(emotion.level)
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.small)
                             .clickable { onEmotionSelected(emotion) }
-                            .padding(8.dp)
+                            .padding(spacing.sm),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(spacing.minTouchTarget)
                                 .clip(CircleShape)
-                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
+                                .background(
+                                    if (isSelected) pair.container else MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            // Dummy icon representation
-                            Text(emotion.label.first().toString(), color = color, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = emotion.label.first().toString(),
+                                color = if (isSelected) pair.onContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(spacing.sm))
                         Text(
                             text = emotion.label,
                             style = MaterialTheme.typography.labelMedium,
-                            color = color
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(spacing.lg))
         }
     }
 }
 
-@PreviewLightDark
+@MTComponentPreview
 @Composable
 private fun MindLogScreenPreview() {
     MindTempusTheme {
@@ -527,30 +474,30 @@ private fun MindLogScreenPreview() {
             rankedItems = listOf(
                 "Refactor the block editor components",
                 "Review the latest pull requests",
-                "Sync with the design team"
+                "Sync with the design team",
             ),
             journalBlocks = listOf(
                 EntryBlock.Text(
                     id = "block_1",
-                    text = "Today was incredibly productive. We finally nailed the layout for the continuous block editor."
+                    text = "Today was incredibly productive. We finally nailed the layout for the continuous block editor.",
                 ),
                 EntryBlock.VoiceNote(
                     id = "block_2",
                     localFilePath = "/storage/emulated/0/dummy_audio.m4a",
-                    transcription = "Note to self: make sure we handle the microphone permissions gracefully before starting the recording service."
+                    transcription = "Note to self: make sure we handle the microphone permissions gracefully before starting the recording service.",
                 ),
                 EntryBlock.Text(
                     id = "block_3",
-                    text = "I'll tackle the offline-first caching layer first thing tomorrow."
-                )
+                    text = "I'll tackle the offline-first caching layer first thing tomorrow.",
+                ),
             ),
             hasMicPermission = true,
-            isRecording = false
+            isRecording = false,
         )
 
         MindLogScreen(
             state = mockState,
-            actions = MindLogActions() // Relies on the default empty lambdas defined in the data class
+            actions = MindLogActions(),
         )
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -29,12 +28,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
@@ -45,6 +44,11 @@ import virtus.synergy.analytics.ui.trackOnDisplay
 import virtus.synergy.analytics.ui.trackableClick
 import virtus.synergy.design_system.R
 import virtus.synergy.design_system.components.NavigationTopAppBar
+import virtus.synergy.design_system.components.atoms.MTCard
+import virtus.synergy.design_system.components.atoms.MTCardStyle
+import virtus.synergy.design_system.components.atoms.MTEmojiBadge
+import virtus.synergy.design_system.components.atoms.MTEmojiBadgeSize
+import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
 
 @Composable
@@ -76,6 +80,8 @@ fun EmotionsSelectorContent(
     state: EmotionsSelectorState,
     onIntent: (EmotionsSelectorIntent) -> Unit,
 ) {
+    val spacing = MindTempusTheme.spacing
+
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -89,7 +95,7 @@ fun EmotionsSelectorContent(
                 title = "",
                 onBackAction = { onIntent(EmotionsSelectorIntent.BackClicked) },
                 colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
                 ),
             )
         },
@@ -98,9 +104,9 @@ fun EmotionsSelectorContent(
         Column(
             modifier = Modifier
                 .padding(contentPadding)
-                .padding(16.dp),
+                .padding(spacing.md),
         ) {
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(spacing.xl))
             Text(
                 modifier = Modifier.fillMaxWidth(),
                 text = stringResource(R.string.emotionSelector_text_what_is_your_emotional_level),
@@ -108,18 +114,18 @@ fun EmotionsSelectorContent(
                 textAlign = TextAlign.Center,
             )
             val slideValue = remember(state.emotionalLevel) {
-                mutableStateOf(state.emotionalLevel)
+                mutableFloatStateOf(state.emotionalLevel)
             }
             val interactionSource: MutableInteractionSource =
                 remember { MutableInteractionSource() }
             Slider(
-                value = slideValue.value,
+                value = slideValue.floatValue,
                 onValueChange = {
-                    slideValue.value = it
+                    slideValue.floatValue = it
                 },
                 valueRange = 1f..5f,
                 onValueChangeFinished = {
-                    onIntent(EmotionsSelectorIntent.EmotionLevelChanged(slideValue.value))
+                    onIntent(EmotionsSelectorIntent.EmotionLevelChanged(slideValue.floatValue))
                 },
                 interactionSource = interactionSource,
                 thumb = {
@@ -128,7 +134,7 @@ fun EmotionsSelectorContent(
                         modifier = Modifier.size(24.dp),
                     )
                 },
-                steps = 3
+                steps = 3,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -143,13 +149,13 @@ fun EmotionsSelectorContent(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
             if (state.emojis.isNotEmpty()) {
                 AnimatedCard(
                     state = state,
                     onEmotionSelectedAction = { emoji ->
                         onIntent(EmotionsSelectorIntent.EmojiSelected(emoji))
-                    }
+                    },
                 )
             }
         }
@@ -163,40 +169,45 @@ private fun AnimatedCard(
     state: EmotionsSelectorState,
     onEmotionSelectedAction: (String) -> Unit,
 ) {
+    val spacing = MindTempusTheme.spacing
+    val emotionLevel = state.emotionalLevel.toInt()
+    val emotionLabel = stringResource(R.string.emotional_status_title)
+
     AnimatedContent(targetState = state.emotionalLevel, label = "emotionClusterCard") {
-        Card(
+        MTCard(
             modifier = Modifier
-                .padding(horizontal = 32.dp)
+                .padding(horizontal = spacing.lg)
                 .aspectRatio(1f),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            ),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 16.dp
-            )
+            style = MTCardStyle.Elevated,
         ) {
             LazyVerticalGrid(
-                modifier = Modifier.padding(16.dp),
-                columns = GridCells.Adaptive(minSize = 70.dp),
+                columns = GridCells.Adaptive(minSize = 64.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 content = {
                     items(state.emojis) { item ->
-                        Text(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .elementTag("emoji")
-                                .trackableClick { onEmotionSelectedAction(item) },
-                            text = item,
-                            style = MaterialTheme.typography.displayLarge,
-                            textAlign = TextAlign.Center,
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MTEmojiBadge(
+                                emoji = item,
+                                emotionalLevel = emotionLevel,
+                                contentDescription = emotionLabel,
+                                size = MTEmojiBadgeSize.Large,
+                                modifier = Modifier
+                                    .elementTag("emoji")
+                                    .trackableClick { onEmotionSelectedAction(item) },
+                            )
+                        }
                     }
-                }
+                },
             )
         }
     }
 }
 
-@Preview(showBackground = true)
+@MTComponentPreview
 @Composable
 private fun EmotionsSelectorScreenPreview() {
     MindTempusTheme {

@@ -1,9 +1,10 @@
 package virtus.synergy.journal.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -17,10 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.compose.ui.unit.dp
 import virtus.synergy.analytics.ui.elementTag
-import virtus.synergy.design_system.components.MTIconButton
+import virtus.synergy.design_system.components.atoms.MTIconButton
+import virtus.synergy.design_system.components.atoms.MTSurface
+import virtus.synergy.design_system.components.atoms.MTSurfaceTone
+import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
 import virtus.synergy.journal.screens.journal.details.JournalParagraphToolsState
 import virtus.synergy.journal.screens.journal.details.journalTools
@@ -31,60 +33,69 @@ internal fun TextEditorTools(
     journalToolsState: List<JournalParagraphToolsState>,
     onToolAction: (JournalParagraphToolsState) -> Unit,
 ) {
-    LazyRow(
+    val spacing = MindTempusTheme.spacing
+    MTSurface(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .elementTag("bottomBar")
+            .elementTag("bottomBar"),
+        tone = MTSurfaceTone.Low,
     ) {
-        items(journalToolsState) { toolState ->
-            val contentDescription = stringResource(id = toolState.type.title)
-            val selectedColor = if (toolState.isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-            val animatedColor by animateColorAsState(
-                selectedColor,
-                label = "toolAnimationColor"
-            )
-            Box(
-                modifier = Modifier.requiredSize(48.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .drawBehind {
-                            drawCircle(
-                                color = animatedColor,
-                                radius = 24.dp.toPx(),
-                                center = center
-                            )
-                        },
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.sm, vertical = spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+        ) {
+            items(journalToolsState) { toolState ->
+                val contentDescription = stringResource(id = toolState.type.title)
+                val selectedColor = if (toolState.isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                }
+                val animatedColor by animateColorAsState(
+                    targetValue = selectedColor,
+                    label = "toolAnimationColor",
                 )
-                MTIconButton(
-                    modifier = Modifier.elementTag(contentDescription),
-                    onClick = { onToolAction(toolState) }
+                Box(
+                    modifier = Modifier.requiredSize(spacing.minTouchTarget),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painter = painterResource(toolState.type.icon),
-                        contentDescription = contentDescription,
-                        tint = contentColorFor(selectedColor)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .drawBehind {
+                                drawCircle(
+                                    color = animatedColor,
+                                    radius = (spacing.minTouchTarget / 2).toPx(),
+                                    center = center,
+                                )
+                            },
                     )
+                    MTIconButton(
+                        modifier = Modifier.elementTag(contentDescription),
+                        onClick = { onToolAction(toolState) },
+                    ) {
+                        Icon(
+                            painter = painterResource(toolState.type.icon),
+                            contentDescription = contentDescription,
+                            tint = contentColorFor(selectedColor),
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-@PreviewScreenSizes
+@MTComponentPreview
 @Composable
 private fun TextEditorToolsPreview() {
     MindTempusTheme {
         TextEditorTools(
             modifier = Modifier,
             journalToolsState = journalTools,
-            onToolAction = {}
+            onToolAction = {},
         )
     }
 }

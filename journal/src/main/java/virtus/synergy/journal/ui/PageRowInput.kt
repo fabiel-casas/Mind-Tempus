@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -19,22 +18,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.Preview
+import virtus.synergy.design_system.components.atoms.MTSurface
+import virtus.synergy.design_system.components.atoms.MTSurfaceTone
+import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
 import virtus.synergy.journal.screens.journal.details.Paragraph
 
 /**
  * Page row input is a composable that represents a row of text input. It is used to display a paragraph
- * and allows the user to edit the text. It supports formatting options like bold and italic. And
- * also supports adding new rows by pressing the enter key. This paragraph also supports Title formatting.
- *
- * @param modifier
- * @param isFocused
- * @param isTitle
- * @param textField
- * @param onParagraphTextChanged
- * @param onParagraphFocusChanged
- * @param onAddNewRow
+ * and allows the user to edit the text. It supports formatting options like bold and italic, and
+ * supports adding new rows by pressing the enter key. This paragraph also supports Title formatting.
  */
 @Composable
 fun PageRowInput(
@@ -69,16 +62,14 @@ fun PageRowInput(
                 },
             value = textField,
             onValueChange = { newTextField ->
-                onParagraphTextChanged(
-                    newTextField
-                )
+                onParagraphTextChanged(newTextField)
             },
             placeholder = {},
             textStyle = textStyle,
             colors = TextFieldDefaults.paragraphInputColors(),
             keyboardOptions = KeyboardOptions.Default.copy(
                 keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Go
+                imeAction = ImeAction.Go,
             ),
             visualTransformation = HtmlVisualTransformation(),
             keyboardActions = KeyboardActions(
@@ -101,25 +92,25 @@ private fun TextFieldDefaults.paragraphInputColors() = colors(
     unfocusedIndicatorColor = Color.Transparent,
 )
 
-@Preview
+@MTComponentPreview
 @Composable
 private fun PageRowInputPreview() {
     val text = remember {
         Paragraph(
-            data = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
-            textFieldValue = TextFieldValue(""),
+            data = "Quiet reflection on today.",
+            textFieldValue = TextFieldValue("Quiet reflection on today."),
         )
     }
     MindTempusTheme {
-        Surface {
+        MTSurface(tone = MTSurfaceTone.Canvas) {
             PageRowInput(
                 modifier = Modifier.fillMaxWidth(),
                 textField = text.textFieldValue,
                 isTitle = false,
                 isFocused = false,
-                onParagraphTextChanged = { _ -> },
-                onParagraphFocusChanged = { _ -> },
-                onAddNewRow = { }
+                onParagraphTextChanged = {},
+                onParagraphFocusChanged = {},
+                onAddNewRow = {},
             )
         }
     }

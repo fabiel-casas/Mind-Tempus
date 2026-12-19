@@ -58,6 +58,7 @@ class TimelineViewModel(
     private fun JournalEntry.toUiItem(): JournalItemUi = JournalItemUi(
         id = id,
         emotion = emoji,
+        emotionalLevel = emotionalLevel,
         dayOfTheWeek = creationTime.toDayOfTheWeek(),
         monthYear = creationTime.toMonthYear(),
         time = creationTime.toHourMinutes(),

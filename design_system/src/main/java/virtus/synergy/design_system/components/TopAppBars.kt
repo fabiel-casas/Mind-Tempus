@@ -6,8 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -18,11 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import virtus.synergy.design_system.R
-
-/**
- *
- * Created on 01/05/2023.
- */
+import virtus.synergy.design_system.components.atoms.MTIconButton
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,19 +32,18 @@ fun NavigationTopAppBar(
         title = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
             )
         },
         navigationIcon = {
-            IconButton(onClick = onBackAction) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back_button)
-                )
-            }
+            MTIconButton(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.back_button),
+                onClick = onBackAction,
+            )
         },
         actions = actions,
-        colors = colors
+        colors = colors,
     )
 }
 
@@ -66,7 +59,7 @@ fun HeaderTopAppBar(
         title = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
             )
         },
         navigationIcon = navigationIcon,
@@ -94,12 +87,11 @@ fun CloseTopAppBar(
         },
         navigationIcon = navigationIcon,
         actions = {
-            IconButton(onClick = onCloseAction) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.close_screen)
-                )
-            }
+            MTIconButton(
+                imageVector = Icons.Default.Close,
+                contentDescription = stringResource(R.string.close_screen),
+                onClick = onCloseAction,
+            )
         },
         colors = colors,
     )

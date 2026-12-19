@@ -9,11 +9,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import virtus.synergy.design_system.components.atoms.MTSurface
+import virtus.synergy.design_system.components.atoms.MTSurfaceTone
 import virtus.synergy.design_system.theme.MindTempusTheme
 import virtus.synergy.mindtempus.navigation.MainNavigationHost
 
@@ -23,7 +23,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MindTempusTheme {
-                val colorScheme = MaterialTheme.colorScheme
                 val view = LocalView.current
                 val isDarkTheme = isSystemInDarkTheme()
 
@@ -38,10 +37,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Surface(
+                MTSurface(
                     modifier = Modifier.fillMaxSize(),
-                    color = colorScheme.background,
-                    contentColor = colorScheme.onBackground
+                    tone = MTSurfaceTone.Canvas,
                 ) {
                     Box(modifier = Modifier.safeDrawingPadding()) {
                         MainNavigationHost(

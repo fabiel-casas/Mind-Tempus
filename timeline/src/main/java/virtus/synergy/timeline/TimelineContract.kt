@@ -12,6 +12,7 @@ data class TimelineState(
 data class JournalItemUi(
     val id: String,
     val emotion: String,
+    val emotionalLevel: Int = 3,
     val dayOfTheWeek: String,
     val monthYear: String,
     val time: String,

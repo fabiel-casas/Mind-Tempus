@@ -1,9 +1,11 @@
 package virtus.synergy.timeline
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.MutableWindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,14 +18,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -33,20 +31,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import virtus.synergy.analytics.ui.elementTag
 import virtus.synergy.analytics.ui.flowTag
 import virtus.synergy.analytics.ui.screenTag
 import virtus.synergy.analytics.ui.trackOnDisplay
-import virtus.synergy.analytics.ui.trackableClick
 import virtus.synergy.design_system.R
 import virtus.synergy.design_system.components.HeaderTopAppBar
-import virtus.synergy.design_system.components.MTFloatingActionButton
+import virtus.synergy.design_system.components.atoms.MTCard
+import virtus.synergy.design_system.components.atoms.MTCardStyle
+import virtus.synergy.design_system.components.atoms.MTEmojiBadge
+import virtus.synergy.design_system.components.atoms.MTFloatingActionButton
+import virtus.synergy.design_system.components.atoms.MTIconButton
+import virtus.synergy.design_system.components.atoms.MTSurface
+import virtus.synergy.design_system.components.atoms.MTSurfaceTone
+import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
-import virtus.synergy.design_system.theme.getCardElevation
 import virtus.synergy.repository.model.EmotionCatalog
 
 @Composable
@@ -84,6 +85,8 @@ fun TimelineContent(
     state: TimelineState,
     onIntent: (TimelineIntent) -> Unit,
 ) {
+    val spacing = MindTempusTheme.spacing
+
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -101,32 +104,33 @@ fun TimelineContent(
             HeaderTopAppBar(
                 title = stringResource(id = R.string.mindTempus_journal_title),
                 actions = {
-                    IconButton(
-                        onClick = { onIntent(TimelineIntent.SettingsClicked) }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = stringResource(id = R.string.mind_tempus_settings)
-                        )
-                    }
+                    MTIconButton(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = stringResource(id = R.string.mind_tempus_settings),
+                        onClick = { onIntent(TimelineIntent.SettingsClicked) },
+                        modifier = Modifier.elementTag("settingsButton"),
+                    )
                 },
                 colors = TopAppBarDefaults.mediumTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
                     actionIconContentColor = MaterialTheme.colorScheme.onBackground,
-                )
+                ),
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = MutableWindowInsets()
+        contentWindowInsets = MutableWindowInsets(),
     ) { contentPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(contentPadding)
+                .padding(contentPadding),
         ) {
-            LazyColumn {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                contentPadding = PaddingValues(bottom = spacing.xl),
+            ) {
                 state.groupedEntries.forEach { (monthName, itemsInMonth) ->
                     stickyHeader(key = monthName) {
                         SectionItem(monthName)
@@ -136,7 +140,7 @@ fun TimelineContent(
                             journalItem = item,
                             onJournalEntryClick = {
                                 onIntent(TimelineIntent.EntryClicked(item.id))
-                            }
+                            },
                         )
                     }
                 }
@@ -147,16 +151,17 @@ fun TimelineContent(
 
 @Composable
 private fun SectionItem(monthName: String) {
-    Surface(
+    val spacing = MindTempusTheme.spacing
+    MTSurface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primaryContainer,
+        tone = MTSurfaceTone.PrimaryContainer,
     ) {
         Text(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = spacing.md, vertical = spacing.xs),
             text = monthName,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleSmall,
         )
     }
 }
@@ -166,49 +171,49 @@ private fun JournalEntryItem(
     journalItem: JournalItemUi,
     onJournalEntryClick: (JournalItemUi) -> Unit,
 ) {
-    Card(
+    val spacing = MindTempusTheme.spacing
+    MTCard(
+        onClick = { onJournalEntryClick(journalItem) },
         modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = spacing.md, vertical = spacing.xs)
             .fillMaxWidth()
-            .elementTag("journalEntryCard")
-            .trackableClick { onJournalEntryClick(journalItem) },
-        shape = MaterialTheme.shapes.medium,
-        elevation = getCardElevation(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.background
-        )
+            .elementTag("journalEntryCard"),
+        style = MTCardStyle.Tonal,
+        contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.sm),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = journalItem.emotion,
-                style = MaterialTheme.typography.displayLarge
+            MTEmojiBadge(
+                emoji = journalItem.emotion,
+                emotionalLevel = journalItem.emotionalLevel,
+                contentDescription = stringResource(id = R.string.emotional_status_title),
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Row(
-                    verticalAlignment = Alignment.Bottom
-                ) {
+            Spacer(modifier = Modifier.width(spacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = journalItem.dayOfTheWeek,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(spacing.sm))
                     Text(
                         text = journalItem.time,
                         style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = journalItem.description,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                if (journalItem.description.isNotBlank()) {
+                    Text(
+                        text = journalItem.description,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
     }
@@ -216,21 +221,20 @@ private fun JournalEntryItem(
 
 @Composable
 private fun FloatingButtons(
-    onCreateEntryClick: () -> Unit
+    onCreateEntryClick: () -> Unit,
 ) {
     MTFloatingActionButton(
         modifier = Modifier.elementTag("addNewEntry"),
         onClick = onCreateEntryClick,
-        containerColor = MaterialTheme.colorScheme.primary
     ) {
         Icon(
             imageVector = Icons.Default.Add,
-            contentDescription = stringResource(R.string.mind_tempus_add_new)
+            contentDescription = stringResource(R.string.mind_tempus_add_new),
         )
     }
 }
 
-@PreviewScreenSizes
+@MTComponentPreview
 @Composable
 private fun TimelineContentPreview() {
     MindTempusTheme {
@@ -242,13 +246,23 @@ private fun TimelineContentPreview() {
                         JournalItemUi(
                             id = "preview-1",
                             emotion = EmotionCatalog.defaultEmojiForLevel(4),
+                            emotionalLevel = 4,
                             dayOfTheWeek = "Mon",
                             time = "09:30",
                             monthYear = "April",
-                            description = "Quiet morning reflection"
-                        )
-                    )
-                )
+                            description = "Quiet morning reflection",
+                        ),
+                        JournalItemUi(
+                            id = "preview-2",
+                            emotion = EmotionCatalog.defaultEmojiForLevel(2),
+                            emotionalLevel = 2,
+                            dayOfTheWeek = "Sun",
+                            time = "21:15",
+                            monthYear = "April",
+                            description = "Felt a bit tired after a busy week",
+                        ),
+                    ),
+                ),
             ),
             onIntent = {},
         )

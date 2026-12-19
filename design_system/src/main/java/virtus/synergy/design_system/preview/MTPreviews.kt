@@ -9,13 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
+import virtus.synergy.design_system.components.atoms.MTSurface
+import virtus.synergy.design_system.components.atoms.MTSurfaceTone
 import virtus.synergy.design_system.theme.MindTempusTheme
 
 /**
@@ -46,7 +47,7 @@ annotation class MTComponentPreview
 @Composable
 private fun MTThemeTokensPreview() {
     MindTempusTheme {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        MTSurface(tone = MTSurfaceTone.Canvas) {
             val spacing = MindTempusTheme.spacing
             val colors = MaterialTheme.colorScheme
             val emotions = MindTempusTheme.emotionColors
