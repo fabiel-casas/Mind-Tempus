@@ -1,11 +1,10 @@
-buildscript {
-    dependencies {
-        classpath(libs.kotlinGradlePlugin)
-    }
-}
-apply("app_version_code.gradle.kts")
+import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.LibraryExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
+
+apply(from = "app_version_code.gradle.kts")
+
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
@@ -22,19 +21,21 @@ tasks.register<Delete>("clean") {
 }
 
 subprojects {
-    afterEvaluate { // Ensure this runs after the android plugin has been applied
-        project.extensions.findByType(com.android.build.gradle.BaseExtension::class.java)?.apply {
-            compileSdkVersion(36) // Or your desired API level
+    plugins.withId("com.android.application") {
+        extensions.configure<ApplicationExtension> {
+            compileSdk = 36
+        }
+    }
+    plugins.withId("com.android.library") {
+        extensions.configure<LibraryExtension> {
+            compileSdk = 36
+            defaultConfig {
+                minSdk = 28
+            }
         }
     }
     plugins.withId("org.jetbrains.kotlin.android") {
-        // This block configures any module with the Kotlin Android plugin.
-        // We need to get the 'kotlin' extension first.
-        val kotlinExtension =
-            extensions.getByType<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension>()
-        kotlinExtension.apply {
-            // Set the JVM toolchain for Kotlin, which also aligns Java compilation.
-            // Let's set it to 17 to match your original Kotlin target.
+        extensions.configure<KotlinAndroidProjectExtension> {
             jvmToolchain(21)
         }
     }

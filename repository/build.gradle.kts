@@ -1,4 +1,3 @@
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -20,6 +19,10 @@ kapt {
     }
 }
 
+tasks.matching { it.name.startsWith("kapt") && it.name.endsWith("UnitTestKotlin") }.configureEach {
+    enabled = false
+}
+
 dependencies {
     implementation(project(":core"))
 
@@ -30,7 +33,6 @@ dependencies {
 
     implementation(libs.roomRuntime)
     implementation(libs.roomKtx)
-    annotationProcessor(libs.roomCompiler)
     kapt(libs.roomCompiler)
 
     testImplementation(libs.junit)

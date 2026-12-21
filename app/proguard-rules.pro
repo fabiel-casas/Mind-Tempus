@@ -1,41 +1,10 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# MindTempus R8 release optimization rules
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
-
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
-
--keep public class virtus.synergy.core.DataClass
--keep class kotlinx.coroutines.android.** {*;}
--keep class org.koin.** { *; }
--keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
--keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
-
--dontwarn org.bouncycastle.jsse.BCSSLParameters
--dontwarn org.bouncycastle.jsse.BCSSLSocket
--dontwarn org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
--dontwarn org.conscrypt.Conscrypt$Version
--dontwarn org.conscrypt.Conscrypt
--dontwarn org.conscrypt.ConscryptHostnameVerifier
--dontwarn org.openjsse.javax.net.ssl.SSLParameters
--dontwarn org.openjsse.javax.net.ssl.SSLSocket
--dontwarn org.openjsse.net.ssl.OpenJSSE
-
--keep class * {
-  @com.google.gson.annotations.SerializedName <fields>;
-}
+# Follow Google Play Vitals DEX code optimization guidelines:
+# - Never add -dontoptimize, -dontobfuscate, or broad package wildcards (-keep class foo.** { *; }).
+# - Prefer narrow, targeted keep rules with allowshrinking/allowoptimization/allowobfuscation
+#   modifiers or Jetpack @Keep annotations only where reflection/JNI genuinely requires them.
+# - Library-specific consumer rules (Kotlin Coroutines, Room, Compose, Koin, kotlinx.serialization,
+#   Firebase) are automatically merged from their AAR/JAR META-INF/proguard/ descriptors.
+#
+# Reference: https://developer.android.com/google/play/vitals/code-optimization

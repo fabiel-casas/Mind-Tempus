@@ -1,9 +1,8 @@
 [versions]
-androidGradlePlugin = "8.12.1"
+androidGradlePlugin = "8.12.3"
 googleServicesPlugin = "4.4.3"
 firebaseCrashlyticsPlugin = "3.0.4"
 kotlinAndroidPlugin = "2.2.0"
-kotlinGradlePluginVersion = "1.8.20"
 kotlinSerializationPlugin = "2.2.0"
 activityComposeVersion = "1.10.1"
 accompanistPermissionsVersion = "0.37.3"
@@ -32,7 +31,6 @@ roomVersion = "2.7.2"
 serializationJsonVersion = "1.9.0"
 workRuntimeKtxVersion = "2.10.2"
 githubTripletPlayVersion = "3.12.1"
-firebaseAnalyticsVersion = "22.5.0"
 
 
 [libraries]
@@ -59,12 +57,10 @@ coroutinesAndroid = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutine
 coroutinesTest = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesAndroidVersion" }
 espressoCore = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCoreVersion" }
 firebaseBom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBomVersion" }
-firebaseCrashlyticsKtx = { group = "com.google.firebase", name = "firebase-crashlytics-ktx" }
-firebaseAnalyticsKtx = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
-firebaseAnalytics = { group = "com.google.firebase", name = "firebase-analytics", version.ref = "firebaseAnalyticsVersion" }
+firebaseCrashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
+firebaseAnalytics = { group = "com.google.firebase", name = "firebase-analytics" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gsonVersion" }
 junit = { group = "junit", name = "junit", version.ref = "junitVersion" }
-kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlinGradlePluginVersion" }
 material = { group = "com.google.android.material", name = "material", version.ref = "materialVersion" }
 koinAndroidNavigation = { group = "io.insert-koin", name = "koin-androidx-navigation", version.ref = "koinVersion" }
 koinAndroidxCompose = { group = "io.insert-koin", name = "koin-androidx-compose", version.ref = "koinVersion" }
@@ -86,7 +82,6 @@ android-library = { id = "com.android.library", version.ref = "androidGradlePlug
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlinAndroidPlugin" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServicesPlugin" }
-gradle = { id = "com.android.tools.build.gradle", version.ref = "androidGradlePlugin" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlinAndroidPlugin" }
 kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlinAndroidPlugin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlinSerializationPlugin" }

@@ -12,16 +12,13 @@ android {
 }
 
 dependencies {
-
-    implementation(libs.accompanistPermissions)
-    implementation(libs.appCompat)
     implementation(libs.coreKtx)
     implementation(libs.coroutinesAndroid)
     implementation(libs.lifecycleRuntimeKtx)
     api(libs.lifecycleViewModelKtx)
 
     implementation(platform(libs.firebaseBom))
-    implementation(libs.firebaseCrashlyticsKtx)
+    implementation(libs.firebaseCrashlytics)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutinesTest)

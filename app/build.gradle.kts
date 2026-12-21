@@ -1,4 +1,3 @@
-import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
@@ -7,7 +6,6 @@ plugins {
     alias(libs.plugins.firebase.crashlytics)
     alias(libs.plugins.google.services)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.github.triplet.play)
 }
 
@@ -16,7 +14,7 @@ plugins {
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
 android {
@@ -47,8 +45,9 @@ android {
     }
 
     buildTypes {
-        getByName("release") {
+        release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -58,13 +57,9 @@ android {
             }
             isDebuggable = false
         }
-        getByName("debug") {
+        debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
         }
     }
     compileOptions {
@@ -74,9 +69,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.8"
     }
 }
 
@@ -96,29 +88,21 @@ dependencies {
     implementation(project(":timeline"))
     implementation(project(":settings"))
 
-    implementation(libs.accompanistPermissions)
     implementation(libs.appCompat)
     implementation(platform(libs.composeBom))
     implementation(libs.composeNavigation)
     implementation(libs.composeUi)
-    implementation(libs.composeConstraintLayout)
-    implementation(libs.composeMaterial)
     implementation(libs.composeMaterial3)
-    implementation(libs.composeMaterial3WindowSizeClass)
     implementation(libs.composeUiToolingPreview)
     implementation(libs.coreKtx)
     implementation(libs.coroutinesAndroid)
     implementation(libs.lifecycleRuntimeKtx)
-    implementation(libs.workRuntimeKtx)
-    implementation(libs.serializationJson)
     implementation(libs.koinCore)
-    implementation(libs.koinAndroidNavigation)
     implementation(libs.koinAndroidxCompose)
 
-    //Ads
     implementation(platform(libs.firebaseBom))
-    implementation(libs.firebaseAnalyticsKtx)
-    implementation(libs.firebaseCrashlyticsKtx)
+    implementation(libs.firebaseAnalytics)
+    implementation(libs.firebaseCrashlytics)
 
     testImplementation(libs.junit)
     testImplementation(libs.koinTestJunit4)

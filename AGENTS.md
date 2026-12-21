@@ -78,7 +78,7 @@ MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See
 
 ## 5. Engineering Conventions
 
-- **SDK & Toolchain:** `minSdk = 28`, `compileSdk = 36`, `targetSdk = 36`, JVM toolchain **21**, Kotlin **2.2.0**, AGP **8.12.1**, Compose BOM **2025.06.01**, Room **2.7.2**, Koin **4.1.0**.
+- **SDK & Toolchain:** `minSdk = 28`, `compileSdk = 36`, `targetSdk = 36`, JVM toolchain **21**, Kotlin **2.2.0**, AGP **8.12.3**, Compose BOM **2025.06.01**, Room **2.7.2**, Koin **4.1.0**.
 - **Dependency Catalog:** Declare all dependency versions and artifacts in `gradle/libs.versions.toml` — never hardcode version numbers in module `build.gradle.kts` files.
 - **Architecture Pattern (MVI):** Pure Kotlin Coroutines **Model–View–Intent** using `MviViewModel<S, I, E>` from `:core`:
   - `<Feature>Contract.kt` defines immutable `<Feature>State : MviState`, sealed `<Feature>Intent : MviIntent`, and sealed `<Feature>Effect : MviEffect`.
