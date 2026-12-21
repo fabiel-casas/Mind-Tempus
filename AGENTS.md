@@ -56,7 +56,7 @@ The emotion wheel and emoji clustering (`EmotionCatalog.clusterOfEmotionsMap` in
 
 ## 4. Architecture & Module Map
 
-MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the dependency graph, MVI guide, and Architecture Decision Records (`ADR-001`–`ADR-004`). Every module also carries its own `README.md`.
+MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the dependency graph, MVI guide, and Architecture Decision Records (`ADR-001`–`ADR-005`). Every module also carries its own `README.md`.
 
 | Module | Package / Namespace | Responsibility |
 | :--- | :--- | :--- |
@@ -119,7 +119,8 @@ Run targeted Gradle tasks from the repository root:
 ## 8. Documentation & Custom Skills
 
 ### Persistent Documentation (`docs/`)
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Multi-module structure, dependency graph, MVI guide, and ADRs (`ADR-001`–`ADR-004`).
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Multi-module structure, dependency graph, MVI guide, and ADRs (`ADR-001`–`ADR-005`).
+- [`docs/JOURNAL_NOTE_SCHEMA.md`](docs/JOURNAL_NOTE_SCHEMA.md) — Canonical versioned JSON schema (`schemaVersion = 1`) for multimodal journal notes (`heading`, `paragraph`, `audio`, `image`), inline HTML allowlist, media privacy rules, and legacy decoding.
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Layered `:design_system` architecture (Tokens → Atoms → Molecules → Organisms → Previews).
 - [`docs/DEFINITION_OF_DONE.md`](docs/DEFINITION_OF_DONE.md) — 6-gate release & PR quality checklist.
 - **Product & Engineering Backlog:** Managed on Trello ([MindTempus board](https://trello.com/b/PrUGpl2h/mindtempus)) across `Backlog` (with `Needs Refinement` label), `Ready`, `In Progress`, and `Done` — use [`mindtempus-trello-backlog`](.agents/skills/mindtempus-trello-backlog/SKILL.md) to read or update tasks without bloating context.
