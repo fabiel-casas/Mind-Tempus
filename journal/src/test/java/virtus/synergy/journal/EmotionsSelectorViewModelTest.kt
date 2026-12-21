@@ -21,6 +21,7 @@ import virtus.synergy.journal.screens.journal.selector.EmotionsSelectorViewModel
 import virtus.synergy.repository.JournalRepository
 import virtus.synergy.repository.model.EmotionCatalog
 import virtus.synergy.repository.model.JournalEntry
+import virtus.synergy.repository.model.note.JournalNoteDocument
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EmotionsSelectorViewModelTest {
@@ -50,6 +51,7 @@ class EmotionsSelectorViewModelTest {
             return "created-entry-id"
         }
         override suspend fun updateNote(journalId: String, note: String) = Unit
+        override suspend fun updateNoteDocument(journalId: String, document: JournalNoteDocument) = Unit
         override suspend fun deleteEntry(journalId: String) = Unit
     }
 

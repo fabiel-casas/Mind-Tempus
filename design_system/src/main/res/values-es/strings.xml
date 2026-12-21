@@ -33,10 +33,10 @@
     <string name="mindTempus_journal_title">Diario</string>
     <string name="mindTempus_widgets_title">Widget de paises</string>
 
-    <!--    -->
-    <string name="tools_text_formating_title">Title</string>
-    <string name="tools_text_formating_bold">Bold</string>
-    <string name="tools_text_formating_italic">Italic</string>
-    <string name="tools_text_formating_underline">Underline</string>
-    <string name="tools_text_formating_strikethrough">Strikethrough</string>
+    <!--  Herramientas de texto  -->
+    <string name="tools_text_formating_title">Título</string>
+    <string name="tools_text_formating_bold">Negrita</string>
+    <string name="tools_text_formating_italic">Cursiva</string>
+    <string name="tools_text_formating_underline">Subrayado</string>
+    <string name="tools_text_formating_strikethrough">Tachado</string>
 </resources>

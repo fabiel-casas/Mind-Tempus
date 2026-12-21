@@ -16,7 +16,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import virtus.synergy.repository.JournalRepository
+import virtus.synergy.repository.codec.JournalNoteCodec
 import virtus.synergy.repository.model.JournalEntry
+import virtus.synergy.repository.model.note.AudioTranscription
+import virtus.synergy.repository.model.note.JournalNoteDocument
+import virtus.synergy.repository.model.note.NoteBlock
+import virtus.synergy.repository.model.note.TranscriptionStatus
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -46,6 +51,7 @@ class TimelineViewModelTest {
             entriesFlow.value.first { it.id == journalId }
         override suspend fun createEntry(emotionLevel: Int, emoji: String): String = "new-id"
         override suspend fun updateNote(journalId: String, note: String) = Unit
+        override suspend fun updateNoteDocument(journalId: String, document: JournalNoteDocument) = Unit
         override suspend fun deleteEntry(journalId: String) = Unit
     }
 
@@ -85,5 +91,68 @@ class TimelineViewModelTest {
         viewModel.onIntent(TimelineIntent.EntryClicked("entry-42"))
         advanceUntilIdle()
         assertEquals(TimelineEffect.NavigateToEntry("entry-42"), viewModel.effects.first())
+    }
+
+    @Test
+    fun stripsInlineHtmlFromLegacyAndCanonicalNotePreviews() = runTest {
+        val legacyHtmlEntry = JournalEntry(
+            id = "legacy-entry",
+            emotionalLevel = 3,
+            emoji = "\uD83D\uDE10",
+            note = """[{"index":"1","data":"Felt <b>calm</b> and <strike>worried</strike> & <i>steady</i>"}]""",
+            creationTime = ZonedDateTime.of(2026, 4, 15, 10, 0, 0, 0, ZoneId.of("UTC")),
+        )
+        val canonicalJson = JournalNoteCodec.encode(
+            JournalNoteDocument(
+                blocks = listOf(
+                    NoteBlock.Heading(
+                        id = "h1",
+                        level = 1,
+                        contentHtml = "<u>Evening</u> &amp; <b>tea</b>",
+                    ),
+                ),
+            ),
+        )
+        val canonicalEntry = JournalEntry(
+            id = "canonical-entry",
+            emotionalLevel = 5,
+            emoji = "\uD83D\uDE0A",
+            note = canonicalJson,
+            creationTime = ZonedDateTime.of(2026, 4, 15, 18, 0, 0, 0, ZoneId.of("UTC")),
+        )
+        val audioJson = JournalNoteCodec.encode(
+            JournalNoteDocument(
+                blocks = listOf(
+                    NoteBlock.Audio(
+                        id = "a1",
+                        mediaId = "m1",
+                        relativePath = "media/audio/e3/m1.m4a",
+                        durationMs = 15000L,
+                        recordedAt = "2026-04-15T20:00:00Z",
+                        transcription = AudioTranscription(
+                            status = TranscriptionStatus.COMPLETED,
+                            text = "Voice note reflection",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val audioEntry = JournalEntry(
+            id = "audio-entry",
+            emotionalLevel = 4,
+            emoji = "\uD83D\uDE42",
+            note = audioJson,
+            creationTime = ZonedDateTime.of(2026, 4, 15, 20, 0, 0, 0, ZoneId.of("UTC")),
+        )
+
+        val viewModel = TimelineViewModel(
+            FakeJournalRepository(listOf(legacyHtmlEntry, canonicalEntry, audioEntry))
+        )
+        advanceUntilIdle()
+
+        val items = viewModel.state.value.groupedEntries.values.flatten().associateBy { it.id }
+        assertEquals("Felt calm and worried & steady", items["legacy-entry"]?.description)
+        assertEquals("Evening & tea", items["canonical-entry"]?.description)
+        assertEquals("Voice note reflection", items["audio-entry"]?.description)
     }
 }

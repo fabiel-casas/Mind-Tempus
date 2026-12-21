@@ -8,7 +8,7 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
-/build
+build/
 /captures
 .externalNativeBuild
 .cxx
@@ -30,9 +30,3 @@ git-crypt-key
 /app/key.properties
 /key.properties
 /.agents/
-/repository/build
-/settings/build
-/timeline/build
-/timeline/build
-/timeline/build
-/settings/build

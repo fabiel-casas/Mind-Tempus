@@ -26,7 +26,6 @@ dependencies {
 
     implementation(libs.coreKtx)
     implementation(libs.coroutinesAndroid)
-    implementation(libs.gson)
     implementation(libs.lifecycleRuntimeCompose)
     implementation(libs.lifecycleRuntimeKtx)
     implementation(libs.serializationJson)

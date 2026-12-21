@@ -1,9 +1,6 @@
 package virtus.synergy.timeline
 
 import androidx.lifecycle.viewModelScope
-import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -20,8 +17,6 @@ class TimelineViewModel(
 ) : MviViewModel<TimelineState, TimelineIntent, TimelineEffect>(
     initialState = TimelineState()
 ) {
-
-    private val gson = Gson()
 
     init {
         observeEntries()
@@ -62,21 +57,6 @@ class TimelineViewModel(
         dayOfTheWeek = creationTime.toDayOfTheWeek(),
         monthYear = creationTime.toMonthYear(),
         time = creationTime.toHourMinutes(),
-        description = extractNotePreview(note),
-    )
-
-    private fun extractNotePreview(rawNote: String): String {
-        if (rawNote.isBlank()) return ""
-        return try {
-            val type = object : TypeToken<List<NoteParagraphPreview>>() {}.type
-            val paragraphs: List<NoteParagraphPreview> = gson.fromJson(rawNote, type)
-            paragraphs.firstOrNull { !it.data.isNullOrBlank() }?.data.orEmpty()
-        } catch (_: JsonSyntaxException) {
-            rawNote
-        }
-    }
-
-    private data class NoteParagraphPreview(
-        val data: String? = null,
+        description = noteDocument.toPlainTextPreview(),
     )
 }

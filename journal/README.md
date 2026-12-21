@@ -6,7 +6,7 @@ The `:journal` module is focused strictly on **creating and editing a journal en
 ## Responsibilities
 - **Emotion Selection (`screens/journal/selector/`):** `EmotionsSelectorScreen`, `EmotionsSelectorViewModel`, and `EmotionsSelectorContract` (MVI) — reads clusters from `EmotionCatalog` and creates a new entry via `JournalRepository`.
 - **Entry Text Editor (`screens/journal/details/`):** `JournalEntryScreen`, `JournalDetailsViewModel`, and `JournalDetailsContract` (MVI) — loads/creates an entry by ID, manages paragraph editing & rich text formatting, and saves notes via `JournalRepository`.
-- **Rich Text Input Helpers (`ui/`, `extensions/`):** `PageRowInput`, `TextEditorTools`, `HtmlVisualTransformation`, `MarkdownFormatting`, and `NoteParagraphCodec`.
+- **Rich Text Input Helpers (`ui/`, `extensions/`):** `PageRowInput`, `TextEditorTools`, `StyledSpanVisualTransformation`, and `InlineSpanReducer` (converting losslessly to/from `:repository`'s `JournalNoteDocument` via `InlineHtmlSanitizer` and `JournalNoteCodec`).
 - **DI Registration:** Exposes `journalModule` for Koin.
 
 ## Architecture (MVI)

@@ -1,219 +1,195 @@
 package virtus.synergy.journal
 
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.style.TextDecoration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import virtus.synergy.journal.extensions.addOrRemoveHtmlFormatting
-import virtus.synergy.journal.screens.journal.details.Paragraph
-import virtus.synergy.journal.ui.HtmlVisualTransformation
+import virtus.synergy.journal.extensions.InlineSpanReducer
+import virtus.synergy.journal.ui.StyledSpanVisualTransformation
+import virtus.synergy.repository.model.note.InlineStyleSpan
+import virtus.synergy.repository.model.note.InlineTextStyle
 
 class HtmlFormattingTest {
 
-    private val transformation = HtmlVisualTransformation()
-
-    private fun createParagraph(text: String) = Paragraph(
-        data = text,
-        textFieldValue = TextFieldValue(text),
-    )
-
     @Test
-    fun addBoldFormattingWrapsSelectedText() {
-        val paragraph = createParagraph("Hello world")
-        val regex = Regex("<b>(.*?)</b>")
+    fun toggleStyleOnRangeAppliesAndRemovesAllFourStyles() {
+        val text = "Hello world"
+        for (style in InlineTextStyle.entries) {
+            val applied = InlineSpanReducer.toggleStyleOnRange(
+                spans = emptyList(),
+                style = style,
+                selectionStart = 6,
+                selectionEnd = 11,
+                textLength = text.length,
+            )
+            assertEquals(listOf(InlineStyleSpan(6, 11, style)), applied)
 
-        val result = regex.addOrRemoveHtmlFormatting(
-            paragraph = paragraph,
-            selection = TextRange(6, 11),
-            openTag = "<b>",
-            closeTag = "</b>",
-        )
-
-        assertEquals("Hello <b>world</b>", result)
+            val removed = InlineSpanReducer.toggleStyleOnRange(
+                spans = applied,
+                style = style,
+                selectionStart = 6,
+                selectionEnd = 11,
+                textLength = text.length,
+            )
+            assertTrue(removed.isEmpty())
+        }
     }
 
     @Test
-    fun removeBoldFormattingUnwrapsWhenInnerTextSelected() {
-        val paragraph = createParagraph("Hello <b>world</b>!")
-        val regex = Regex("<b>(.*?)</b>")
-
-        val result = regex.addOrRemoveHtmlFormatting(
-            paragraph = paragraph,
-            selection = TextRange(9, 14),
-            openTag = "<b>",
-            closeTag = "</b>",
+    fun toggleStyleHandlesReversedSelectionAndSubRangeUnstyling() {
+        val text = "Mind Tempus Journal"
+        val boldFull = InlineSpanReducer.toggleStyleOnRange(
+            spans = emptyList(),
+            style = InlineTextStyle.BOLD,
+            selectionStart = 11,
+            selectionEnd = 0,
+            textLength = text.length,
         )
+        assertEquals(listOf(InlineStyleSpan(0, 11, InlineTextStyle.BOLD)), boldFull)
 
-        assertEquals("Hello world!", result)
+        val splitBold = InlineSpanReducer.toggleStyleOnRange(
+            spans = boldFull,
+            style = InlineTextStyle.BOLD,
+            selectionStart = 4,
+            selectionEnd = 8,
+            textLength = text.length,
+        )
+        assertEquals(
+            listOf(
+                InlineStyleSpan(0, 4, InlineTextStyle.BOLD),
+                InlineStyleSpan(8, 11, InlineTextStyle.BOLD),
+            ),
+            splitBold,
+        )
     }
 
     @Test
-    fun removeBoldFormattingUnwrapsWhenFullTagSelected() {
-        val paragraph = createParagraph("Hello <b>world</b>!")
-        val regex = Regex("<b>(.*?)</b>")
-
-        val result = regex.addOrRemoveHtmlFormatting(
-            paragraph = paragraph,
-            selection = TextRange(6, 18),
-            openTag = "<b>",
-            closeTag = "</b>",
+    fun toggleStylePreservesOtherOverlappingStylesWhenRemovingOne() {
+        val text = "Calm mind"
+        val initial = listOf(
+            InlineStyleSpan(0, 9, InlineTextStyle.BOLD),
+            InlineStyleSpan(0, 9, InlineTextStyle.ITALIC),
+            InlineStyleSpan(5, 9, InlineTextStyle.UNDERLINE),
         )
 
-        assertEquals("Hello world!", result)
+        val afterRemovingBold = InlineSpanReducer.toggleStyleOnRange(
+            spans = initial,
+            style = InlineTextStyle.BOLD,
+            selectionStart = 0,
+            selectionEnd = 4,
+            textLength = text.length,
+        )
+
+        assertEquals(
+            listOf(
+                InlineStyleSpan(0, 9, InlineTextStyle.ITALIC),
+                InlineStyleSpan(4, 9, InlineTextStyle.BOLD),
+                InlineStyleSpan(5, 9, InlineTextStyle.UNDERLINE),
+            ),
+            afterRemovingBold,
+        )
     }
 
     @Test
-    fun addFormattingHandlesReversedSelectionRange() {
-        val paragraph = createParagraph("Mind Tempus")
-        val regex = Regex("<i>(.*?)</i>")
-
-        val result = regex.addOrRemoveHtmlFormatting(
-            paragraph = paragraph,
-            selection = TextRange(11, 5),
-            openTag = "<i>",
-            closeTag = "</i>",
+    fun applyTextEditAppliesActiveTypingStylesAndShiftsSubsequentSpans() {
+        val afterFirstInsert = InlineSpanReducer.applyTextEdit(
+            oldText = "Hello world",
+            oldSpans = listOf(InlineStyleSpan(6, 11, InlineTextStyle.ITALIC)),
+            newText = "Hello calm world",
+            newCursorOffset = 11,
+            activeTypingStyles = setOf(InlineTextStyle.BOLD, InlineTextStyle.UNDERLINE),
         )
 
-        assertEquals("Mind <i>Tempus</i>", result)
+        assertEquals(
+            listOf(
+                InlineStyleSpan(6, 11, InlineTextStyle.BOLD),
+                InlineStyleSpan(6, 11, InlineTextStyle.UNDERLINE),
+                InlineStyleSpan(11, 16, InlineTextStyle.ITALIC),
+            ),
+            afterFirstInsert,
+        )
+
+        val afterDeletingMiddle = InlineSpanReducer.applyTextEdit(
+            oldText = "Hello calm world",
+            oldSpans = afterFirstInsert,
+            newText = "Hello world",
+            newCursorOffset = 6,
+            activeTypingStyles = emptySet(),
+        )
+        assertEquals(listOf(InlineStyleSpan(6, 11, InlineTextStyle.ITALIC)), afterDeletingMiddle)
     }
 
     @Test
-    fun addFormattingIgnoresCollapsedSelectionOutsideTag() {
-        val paragraph = createParagraph("Calm mind")
-        val regex = Regex("<u>(.*?)</u>")
-
-        val result = regex.addOrRemoveHtmlFormatting(
-            paragraph = paragraph,
-            selection = TextRange(4, 4),
-            openTag = "<u>",
-            closeTag = "</u>",
+    fun splitParagraphAtNewlinesPreservesStylesAcrossMultipleLines() {
+        val text = "First\nSecond\nThird"
+        val spans = listOf(
+            InlineStyleSpan(0, 12, InlineTextStyle.BOLD),
+            InlineStyleSpan(8, 18, InlineTextStyle.ITALIC),
         )
 
-        assertEquals("Calm mind", result)
+        val lines = InlineSpanReducer.splitParagraphAtNewlines(text, spans)
+
+        assertEquals(3, lines.size)
+        assertEquals("First", lines[0].plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 5, InlineTextStyle.BOLD)), lines[0].spans)
+
+        assertEquals("Second", lines[1].plainText)
+        assertEquals(
+            listOf(
+                InlineStyleSpan(0, 6, InlineTextStyle.BOLD),
+                InlineStyleSpan(2, 6, InlineTextStyle.ITALIC),
+            ),
+            lines[1].spans,
+        )
+
+        assertEquals("Third", lines[2].plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 5, InlineTextStyle.ITALIC)), lines[2].spans)
     }
 
     @Test
-    fun addAndRemoveStrikeFormattingRoundTripsCleanly() {
-        val paragraph = createParagraph("Draft note")
-        val regex = Regex("<strike>(.*?)</strike>")
-
-        val wrapped = regex.addOrRemoveHtmlFormatting(
-            paragraph = paragraph,
-            selection = TextRange(0, 5),
-            openTag = "<strike>",
-            closeTag = "</strike>",
+    fun styledSpanVisualTransformationCombinesOverlappingStylesWithIdentityOffsets() {
+        val text = "Bold Both Plain"
+        val spans = listOf(
+            InlineStyleSpan(0, 9, InlineTextStyle.BOLD),
+            InlineStyleSpan(5, 9, InlineTextStyle.ITALIC),
+            InlineStyleSpan(5, 9, InlineTextStyle.UNDERLINE),
+            InlineStyleSpan(5, 9, InlineTextStyle.STRIKETHROUGH),
         )
-        assertEquals("<strike>Draft</strike> note", wrapped)
+        val transformed = StyledSpanVisualTransformation(spans).filter(AnnotatedString(text))
 
-        val unwrapped = regex.addOrRemoveHtmlFormatting(
-            paragraph = createParagraph(wrapped),
-            selection = TextRange(8, 13),
-            openTag = "<strike>",
-            closeTag = "</strike>",
-        )
-        assertEquals("Draft note", unwrapped)
-    }
+        assertEquals(text, transformed.text.text)
+        assertEquals(OffsetMapping.Identity, transformed.offsetMapping)
+        assertEquals(2, transformed.text.spanStyles.size)
 
-    @Test
-    fun htmlVisualTransformationRendersAllSupportedTags() {
-        val raw = "<b>Bold</b> <i>Italic</i> <u>Under</u> <strike>Strike</strike>"
-        val transformed = transformation.filter(AnnotatedString(raw))
+        val firstStyle = transformed.text.spanStyles[0]
+        assertEquals(0, firstStyle.start)
+        assertEquals(5, firstStyle.end)
+        assertEquals(FontWeight.Bold, firstStyle.item.fontWeight)
 
-        assertEquals("Bold Italic Under Strike", transformed.text.text)
-        val styles = transformed.text.spanStyles
-        assertEquals(4, styles.size)
-
-        assertEquals(0, styles[0].start)
-        assertEquals(4, styles[0].end)
-        assertEquals(FontWeight.Bold, styles[0].item.fontWeight)
-
-        assertEquals(5, styles[1].start)
-        assertEquals(11, styles[1].end)
-        assertEquals(FontStyle.Italic, styles[1].item.fontStyle)
-
-        assertEquals(12, styles[2].start)
-        assertEquals(17, styles[2].end)
-        assertEquals(TextDecoration.Underline, styles[2].item.textDecoration)
-
-        assertEquals(18, styles[3].start)
-        assertEquals(24, styles[3].end)
-        assertEquals(TextDecoration.LineThrough, styles[3].item.textDecoration)
-    }
-
-    @Test
-    fun htmlVisualTransformationCombinesNestedTags() {
-        val raw = "<b><i><u><strike>All</strike></u></i></b>"
-        val transformed = transformation.filter(AnnotatedString(raw))
-
-        assertEquals("All", transformed.text.text)
-        assertEquals(1, transformed.text.spanStyles.size)
-        val style = transformed.text.spanStyles.first().item
-        assertEquals(FontWeight.Bold, style.fontWeight)
-        assertEquals(FontStyle.Italic, style.fontStyle)
+        val combinedStyle = transformed.text.spanStyles[1]
+        assertEquals(5, combinedStyle.start)
+        assertEquals(9, combinedStyle.end)
+        assertEquals(FontWeight.Bold, combinedStyle.item.fontWeight)
+        assertEquals(FontStyle.Italic, combinedStyle.item.fontStyle)
         assertEquals(
             TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)),
-            style.textDecoration,
+            combinedStyle.item.textDecoration,
         )
     }
 
     @Test
-    fun htmlVisualTransformationPreservesUnrelatedAngleBrackets() {
-        val raw = "Mood 3 < 5 && 5 > 1"
-        val transformed = transformation.filter(AnnotatedString(raw))
+    fun styledSpanVisualTransformationClampsOutOfBoundsSpansSafely() {
+        val transformed = StyledSpanVisualTransformation(
+            spans = listOf(InlineStyleSpan(-5, 999, InlineTextStyle.BOLD)),
+        ).filter(AnnotatedString("Hi"))
 
-        assertEquals(raw, transformed.text.text)
-        assertTrue(transformed.text.spanStyles.isEmpty())
-    }
-
-    @Test
-    fun htmlVisualTransformationOffsetMappingIsBoundsSafeAndMonotonic() {
-        val raw = "Hi <b>there</b>!"
-        val transformed = transformation.filter(AnnotatedString(raw))
-        val mapping = transformed.offsetMapping
-        val transformedLength = transformed.text.length
-
-        assertEquals("Hi there!", transformed.text.text)
-
-        var previousTransformed = 0
-        for (originalOffset in 0..raw.length) {
-            val mapped = mapping.originalToTransformed(originalOffset)
-            assertTrue(mapped in 0..transformedLength)
-            assertTrue(mapped >= previousTransformed)
-            previousTransformed = mapped
-        }
-
-        var previousOriginal = 0
-        for (transformedOffset in 0..transformedLength) {
-            val mapped = mapping.transformedToOriginal(transformedOffset)
-            assertTrue(mapped in 0..raw.length)
-            assertTrue(mapped >= previousOriginal)
-            previousOriginal = mapped
-        }
-
-        // Verify out-of-range offsets clamp safely without throwing
-        assertEquals(0, mapping.originalToTransformed(-5))
-        assertEquals(transformedLength, mapping.originalToTransformed(raw.length + 100))
-        assertEquals(0, mapping.transformedToOriginal(-5))
-        assertEquals(raw.length, mapping.transformedToOriginal(transformedLength + 100))
-    }
-
-    @Test
-    fun htmlVisualTransformationHandlesEmptyAndUnmatchedTagsSafely() {
-        val emptyTransformed = transformation.filter(AnnotatedString(""))
-        assertEquals("", emptyTransformed.text.text)
-        assertEquals(0, emptyTransformed.offsetMapping.originalToTransformed(0))
-        assertEquals(0, emptyTransformed.offsetMapping.transformedToOriginal(0))
-
-        val unmatched = transformation.filter(AnnotatedString("</b>Hello <b>world"))
-        assertEquals("Hello world", unmatched.text.text)
-        assertEquals(1, unmatched.text.spanStyles.size)
-        assertEquals(6, unmatched.text.spanStyles.first().start)
-        assertEquals(11, unmatched.text.spanStyles.first().end)
-        assertEquals(FontWeight.Bold, unmatched.text.spanStyles.first().item.fontWeight)
+        assertEquals("Hi", transformed.text.text)
+        assertEquals(1, transformed.text.spanStyles.size)
+        assertEquals(0, transformed.text.spanStyles.first().start)
+        assertEquals(2, transformed.text.spanStyles.first().end)
     }
 }

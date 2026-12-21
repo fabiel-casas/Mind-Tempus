@@ -23,6 +23,7 @@ import virtus.synergy.design_system.components.atoms.MTSurfaceTone
 import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
 import virtus.synergy.journal.screens.journal.details.Paragraph
+import virtus.synergy.repository.model.note.InlineStyleSpan
 
 /**
  * Page row input is a composable that represents a row of text input. It is used to display a paragraph
@@ -35,6 +36,7 @@ fun PageRowInput(
     isFocused: Boolean = false,
     isTitle: Boolean = false,
     textField: TextFieldValue,
+    spans: List<InlineStyleSpan> = emptyList(),
     onParagraphTextChanged: (textField: TextFieldValue) -> Unit,
     onParagraphFocusChanged: (isFocused: Boolean) -> Unit,
     onAddNewRow: () -> Unit,
@@ -43,6 +45,9 @@ fun PageRowInput(
         modifier = modifier,
     ) {
         val focusRequester = remember { FocusRequester() }
+        val visualTransformation = remember(spans) {
+            StyledSpanVisualTransformation(spans = spans)
+        }
         LaunchedEffect(isFocused) {
             if (isFocused) {
                 focusRequester.requestFocus()
@@ -71,7 +76,7 @@ fun PageRowInput(
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Go,
             ),
-            visualTransformation = HtmlVisualTransformation(),
+            visualTransformation = visualTransformation,
             keyboardActions = KeyboardActions(
                 onGo = {
                     onAddNewRow()

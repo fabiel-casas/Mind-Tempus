@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import virtus.synergy.analytics.AnalyticsEvent
@@ -255,6 +256,44 @@ fun MTIconToggleButton(
     ) {
         Icon(
             imageVector = if (checked) checkedImageVector else imageVector,
+            contentDescription = contentDescription,
+        )
+    }
+}
+
+@Composable
+fun MTIconToggleButton(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    painter: Painter,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    checkedPainter: Painter = painter,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+    var event by remember { mutableStateOf<AnalyticsEvent?>(null) }
+    val minTouch = MindTempusTheme.spacing.minTouchTarget
+    FilledTonalIconToggleButton(
+        checked = checked,
+        onCheckedChange = { newValue ->
+            event?.let(AnalyticsHandler::trackEvent)
+            onCheckedChange(newValue)
+        },
+        modifier = modifier
+            .defaultMinSize(minWidth = minTouch, minHeight = minTouch)
+            .currentAnalyticsEvent { event = it },
+        enabled = enabled,
+        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        interactionSource = interactionSource,
+    ) {
+        Icon(
+            painter = if (checked) checkedPainter else painter,
             contentDescription = contentDescription,
         )
     }

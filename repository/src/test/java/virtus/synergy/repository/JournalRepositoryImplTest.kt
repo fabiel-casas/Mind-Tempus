@@ -11,6 +11,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import virtus.synergy.repository.data.db.JournalDao
 import virtus.synergy.repository.data.tables.JournalEntryTable
+import virtus.synergy.repository.model.note.JournalNoteDocument
+import virtus.synergy.repository.model.note.NoteBlock
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -88,5 +90,26 @@ class JournalRepositoryImplTest {
         repository.deleteEntry(id)
 
         assertNull(repository.getLastEntry())
+    }
+
+    @Test
+    fun updateNoteDocumentEncodesV1SchemaAndDecodesOnRead() = runTest {
+        val repository = JournalRepositoryImpl(
+            journalDao = FakeJournalDao(),
+            clock = fixedClock,
+        )
+        val id = repository.createEntry(emotionLevel = 5, emoji = "\uD83D\uDE0A")
+        val document = JournalNoteDocument(
+            blocks = listOf(
+                NoteBlock.Heading(id = "h1", level = 1, contentHtml = "Good day"),
+                NoteBlock.Paragraph(id = "p1", contentHtml = "Felt <b>energized</b>"),
+            ),
+        )
+
+        repository.updateNoteDocument(journalId = id, document = document)
+
+        val saved = repository.getOrCreateEntry(id)
+        assertEquals(document, saved.noteDocument)
+        assertEquals("Good day", saved.noteDocument.toPlainTextPreview())
     }
 }

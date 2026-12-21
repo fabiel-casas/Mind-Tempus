@@ -2,9 +2,11 @@ package virtus.synergy.repository
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import virtus.synergy.repository.codec.JournalNoteCodec
 import virtus.synergy.repository.data.db.JournalDao
 import virtus.synergy.repository.data.tables.JournalEntryTable
 import virtus.synergy.repository.model.JournalEntry
+import virtus.synergy.repository.model.note.JournalNoteDocument
 import java.time.Clock
 import java.time.ZonedDateTime
 import java.util.UUID
@@ -63,6 +65,13 @@ class JournalRepositoryImpl(
         )
     }
 
+    override suspend fun updateNoteDocument(journalId: String, document: JournalNoteDocument) {
+        updateNote(
+            journalId = journalId,
+            note = JournalNoteCodec.encode(document),
+        )
+    }
+
     override suspend fun deleteEntry(journalId: String) {
         val existing = journalDao.getJournalBy(journalId = journalId) ?: return
         journalDao.deleteEmotion(existing)
@@ -75,5 +84,6 @@ class JournalRepositoryImpl(
         note = note,
         creationTime = creationTime,
         updateTime = updateTime,
+        noteDocument = JournalNoteCodec.decode(note),
     )
 }

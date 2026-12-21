@@ -8,11 +8,14 @@ import virtus.synergy.core.mvi.MviEffect
 import virtus.synergy.core.mvi.MviIntent
 import virtus.synergy.core.mvi.MviState
 import virtus.synergy.design_system.R
+import virtus.synergy.repository.model.note.InlineStyleSpan
+import virtus.synergy.repository.model.note.InlineTextStyle
 import java.util.UUID
 
 data class JournalDetailsState(
     val journalInfo: JournalInfo = JournalInfo(),
     val paragraphTools: List<JournalParagraphToolsState> = journalTools,
+    val activeTypingStyles: Set<InlineTextStyle> = emptySet(),
 ) : MviState
 
 sealed interface JournalDetailsIntent : MviIntent {
@@ -24,6 +27,7 @@ sealed interface JournalDetailsIntent : MviIntent {
     data class ParagraphFocusChanged(
         val paragraph: Paragraph,
         val cursorSelection: TextRange,
+        val isFocused: Boolean = true,
     ) : JournalDetailsIntent
     data class AddNewRow(val index: Int) : JournalDetailsIntent
     data class ToolActionSelected(val tool: JournalParagraphToolsState) : JournalDetailsIntent
@@ -44,20 +48,24 @@ data class JournalInfo(
 
 data class Paragraph(
     val index: String = UUID.randomUUID().toString(),
-    val textFieldValue: TextFieldValue,
-    val data: String,
+    val textFieldValue: TextFieldValue = TextFieldValue(""),
+    val data: String = "",
+    val spans: List<InlineStyleSpan> = emptyList(),
     val isFocused: Boolean = false,
     val isTitle: Boolean = false,
-    val isBold: Boolean = false,
-    val isItalic: Boolean = false,
-    val isUnderline: Boolean = false,
-    val isStrike: Boolean = false,
+    val headingLevel: Int = 1,
 )
 
 fun Paragraph.newTextFieldValue(textRange: TextRange?): TextFieldValue {
+    val safeSelection = textRange?.let {
+        TextRange(
+            start = it.start.coerceIn(0, data.length),
+            end = it.end.coerceIn(0, data.length),
+        )
+    } ?: TextRange(data.length)
     return TextFieldValue(
         text = data,
-        selection = textRange ?: TextRange(data.length),
+        selection = safeSelection,
     )
 }
 
@@ -65,27 +73,27 @@ sealed class JournalParagraphTools(
     @param:DrawableRes val icon: Int,
     @param:StringRes val title: Int,
 ) {
-    object Title : JournalParagraphTools(
+    data object Title : JournalParagraphTools(
         icon = R.drawable.ic_text_formatting_title,
         title = R.string.tools_text_formating_title,
     )
 
-    object Bold : JournalParagraphTools(
+    data object Bold : JournalParagraphTools(
         icon = R.drawable.ic_text_formatting_bold,
         title = R.string.tools_text_formating_bold,
     )
 
-    object Italic : JournalParagraphTools(
+    data object Italic : JournalParagraphTools(
         icon = R.drawable.ic_text_formatting_italic,
         title = R.string.tools_text_formating_italic,
     )
 
-    object Underline : JournalParagraphTools(
+    data object Underline : JournalParagraphTools(
         icon = R.drawable.ic_text_formatting_underline,
         title = R.string.tools_text_formating_underline,
     )
 
-    object StrikeThrough : JournalParagraphTools(
+    data object StrikeThrough : JournalParagraphTools(
         icon = R.drawable.ic_text_formatting_strikethrough,
         title = R.string.tools_text_formating_strikethrough,
     )

@@ -117,8 +117,14 @@ fun JournalEntryScreenContent(
                         onJournalEntryTextChanged = { paragraph, textField ->
                             onIntent(JournalDetailsIntent.ParagraphTextChanged(paragraph, textField))
                         },
-                        onParagraphFocusChanged = { paragraph, cursorSelection ->
-                            onIntent(JournalDetailsIntent.ParagraphFocusChanged(paragraph, cursorSelection))
+                        onParagraphFocusChanged = { paragraph, cursorSelection, isFocused ->
+                            onIntent(
+                                JournalDetailsIntent.ParagraphFocusChanged(
+                                    paragraph = paragraph,
+                                    cursorSelection = cursorSelection,
+                                    isFocused = isFocused,
+                                )
+                            )
                         },
                         onNewRowAdded = { index ->
                             onIntent(JournalDetailsIntent.AddNewRow(index))
@@ -144,7 +150,7 @@ fun JournalPage(
     modifier: Modifier = Modifier,
     paragraphs: List<Paragraph>,
     onJournalEntryTextChanged: (paragraph: Paragraph, textField: TextFieldValue) -> Unit,
-    onParagraphFocusChanged: (paragraph: Paragraph, cursorSelection: TextRange) -> Unit,
+    onParagraphFocusChanged: (paragraph: Paragraph, cursorSelection: TextRange, isFocused: Boolean) -> Unit,
     onNewRowAdded: (index: Int) -> Unit = {},
 ) {
     LazyColumn(
@@ -156,13 +162,15 @@ fun JournalPage(
                 isTitle = paragraph.isTitle,
                 isFocused = paragraph.isFocused,
                 textField = paragraph.textFieldValue,
+                spans = paragraph.spans,
                 onParagraphTextChanged = {
                     onJournalEntryTextChanged(paragraph, it)
                 },
                 onParagraphFocusChanged = { isFocused ->
                     onParagraphFocusChanged(
-                        paragraph.copy(isFocused = isFocused),
+                        paragraph,
                         paragraph.textFieldValue.selection,
+                        isFocused,
                     )
                 },
                 onAddNewRow = {

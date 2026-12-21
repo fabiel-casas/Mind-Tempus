@@ -14,14 +14,21 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import virtus.synergy.journal.screens.journal.details.JournalDetailsEffect
 import virtus.synergy.journal.screens.journal.details.JournalDetailsIntent
 import virtus.synergy.journal.screens.journal.details.JournalDetailsViewModel
+import virtus.synergy.journal.screens.journal.details.JournalParagraphTools
+import virtus.synergy.journal.screens.journal.details.JournalParagraphToolsState
 import virtus.synergy.repository.JournalRepository
+import virtus.synergy.repository.codec.JournalNoteCodec
 import virtus.synergy.repository.model.JournalEntry
+import virtus.synergy.repository.model.note.InlineTextStyle
+import virtus.synergy.repository.model.note.JournalNoteDocument
+import virtus.synergy.repository.model.note.NoteBlock
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -40,13 +47,16 @@ class JournalDetailsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private class FakeJournalRepository : JournalRepository {
+    private class FakeJournalRepository(
+        initialNote: String = "",
+    ) : JournalRepository {
         var savedNote: String? = null
+        var savedDocument: JournalNoteDocument? = null
         private val sampleEntry = JournalEntry(
             id = "journal-1",
             emotionalLevel = 4,
             emoji = "\uD83D\uDE00",
-            note = "",
+            note = initialNote,
             creationTime = ZonedDateTime.of(2026, 6, 1, 10, 0, 0, 0, ZoneId.of("UTC")),
         )
 
@@ -56,12 +66,22 @@ class JournalDetailsViewModelTest {
         override suspend fun createEntry(emotionLevel: Int, emoji: String): String = sampleEntry.id
         override suspend fun updateNote(journalId: String, note: String) {
             savedNote = note
+            savedDocument = JournalNoteCodec.decode(note)
+        }
+        override suspend fun updateNoteDocument(journalId: String, document: JournalNoteDocument) {
+            savedDocument = document
+            savedNote = JournalNoteCodec.encode(document)
         }
         override suspend fun deleteEntry(journalId: String) = Unit
     }
 
+    private fun isToolSelected(
+        viewModel: JournalDetailsViewModel,
+        tool: JournalParagraphTools,
+    ): Boolean = viewModel.state.value.paragraphTools.first { it.type == tool }.isSelected
+
     @Test
-    fun loadAndSaveJournalUpdatesNoteAndEmitsNavigateBack() = runTest {
+    fun loadAndSaveJournalPersistsV1SchemaAndEmitsNavigateBack() = runTest {
         val repository = FakeJournalRepository()
         val viewModel = JournalDetailsViewModel(
             journalRepository = repository,
@@ -81,7 +101,221 @@ class JournalDetailsViewModelTest {
         viewModel.onIntent(JournalDetailsIntent.SaveClicked)
         advanceUntilIdle()
 
-        assertTrue(repository.savedNote.orEmpty().contains("Grateful today"))
+        assertTrue(repository.savedNote.orEmpty().contains("\"schemaVersion\":1"))
+        assertEquals("Grateful today", repository.savedDocument?.toPlainTextPreview())
         assertEquals(JournalDetailsEffect.NavigateBack, viewModel.effects.first())
+    }
+
+    @Test
+    fun selectionFormattingTogglesAllInlineStylesAndUpdatesToolbarState() = runTest {
+        val repository = FakeJournalRepository()
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        var paragraph = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = paragraph,
+                textField = TextFieldValue("Calm mind", TextRange(0, 4)),
+            )
+        )
+
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Italic)))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+
+        // Toggle Bold off while keeping Italic active
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+
+        // Apply Underline & Strikethrough on the same selection
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Underline)))
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.StrikeThrough)))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Underline))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.StrikeThrough))
+
+        // Move cursor to unstyled region ("mind") and verify toolbar clears inline highlights
+        paragraph = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = paragraph,
+                textField = TextFieldValue("Calm mind", TextRange(7)),
+            )
+        )
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Italic))
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Underline))
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.StrikeThrough))
+
+        viewModel.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+
+        val savedBlock = repository.savedDocument?.blocks?.first() as NoteBlock.Heading
+        assertEquals("<i><u><s>Calm</s></u></i> mind", savedBlock.contentHtml)
+    }
+
+    @Test
+    fun collapsedCursorTypingModeAppliesActiveStylesUntilToggledOffOrCursorMoves() = runTest {
+        val repository = FakeJournalRepository()
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        // Toggle Bold & Italic at collapsed cursor 0
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Italic)))
+        assertEquals(
+            setOf(InlineTextStyle.BOLD, InlineTextStyle.ITALIC),
+            viewModel.state.value.activeTypingStyles,
+        )
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+
+        var p = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = p,
+                textField = TextFieldValue("Hi", TextRange(2)),
+            )
+        )
+
+        // Turn off Italic, keep Bold on, and type more
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Italic)))
+        assertEquals(setOf(InlineTextStyle.BOLD), viewModel.state.value.activeTypingStyles)
+
+        p = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = p,
+                textField = TextFieldValue("Hi there", TextRange(8)),
+            )
+        )
+
+        // Move cursor back inside "Hi" -> both Bold and Italic highlight
+        p = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = p,
+                textField = TextFieldValue("Hi there", TextRange(1)),
+            )
+        )
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+
+        viewModel.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+
+        val savedBlock = repository.savedDocument?.blocks?.first() as NoteBlock.Heading
+        assertEquals("<b><i>Hi</i> there</b>", savedBlock.contentHtml)
+    }
+
+    @Test
+    fun backwardCompatibleLegacyGsonNoteLoadsAndResavesCleanlyWithoutDataLoss() = runTest {
+        val legacyJson = """
+            [
+              {"index":"id-1","data":"<b>Morning</b> title","isTitle":true,"isFocused":false},
+              {"index":"id-2","data":"Felt <strike>rushed</strike> then <u>calm</u>","isTitle":false,"isFocused":false}
+            ]
+        """.trimIndent()
+        val repository = FakeJournalRepository(initialNote = legacyJson)
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        val paragraphs = viewModel.state.value.journalInfo.paragraph
+        assertEquals(2, paragraphs.size)
+        assertEquals("Morning title", paragraphs[0].data)
+        assertTrue(paragraphs[0].isTitle)
+        assertEquals("Felt rushed then calm", paragraphs[1].data)
+        assertFalse(paragraphs[1].isTitle)
+
+        viewModel.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+
+        val savedBlocks = repository.savedDocument?.blocks.orEmpty()
+        assertEquals(2, savedBlocks.size)
+        assertEquals("<b>Morning</b> title", (savedBlocks[0] as NoteBlock.Heading).contentHtml)
+        assertEquals("Felt <s>rushed</s> then <u>calm</u>", (savedBlocks[1] as NoteBlock.Paragraph).contentHtml)
+    }
+
+    @Test
+    fun editingTextPreservesNonTextMultimodalBlocksInOrder() = runTest {
+        val audioBlock = NoteBlock.Audio(
+            id = "audio-1",
+            mediaId = "media-1",
+            relativePath = "media/audio/journal-1/media-1.m4a",
+            durationMs = 12000L,
+            recordedAt = "2026-06-01T10:05:00Z",
+        )
+        val initialDoc = JournalNoteDocument(
+            blocks = listOf(
+                NoteBlock.Heading(id = "h-1", level = 1, contentHtml = "Title"),
+                audioBlock,
+                NoteBlock.Paragraph(id = "p-1", contentHtml = "Body"),
+            ),
+        )
+        val repository = FakeJournalRepository(initialNote = JournalNoteCodec.encode(initialDoc))
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        val heading = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = heading,
+                textField = TextFieldValue("Updated Title", TextRange(13)),
+            )
+        )
+        viewModel.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+
+        val savedBlocks = repository.savedDocument?.blocks.orEmpty()
+        assertEquals(3, savedBlocks.size)
+        assertEquals("Updated Title", (savedBlocks[0] as NoteBlock.Heading).contentHtml)
+        assertEquals(audioBlock, savedBlocks[1])
+        assertEquals("Body", (savedBlocks[2] as NoteBlock.Paragraph).contentHtml)
+    }
+
+    @Test
+    fun newlineSplitsStyledParagraphAndResetsTitleOnNewRow() = runTest {
+        val repository = FakeJournalRepository()
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        var p = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = p,
+                textField = TextFieldValue("Hello world", TextRange(0, 11)),
+            )
+        )
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
+
+        p = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = p,
+                textField = TextFieldValue("Hello\nworld", TextRange(6)),
+            )
+        )
+
+        val paragraphs = viewModel.state.value.journalInfo.paragraph
+        assertEquals(2, paragraphs.size)
+        assertTrue(paragraphs[0].isTitle)
+        assertFalse(paragraphs[1].isTitle)
+        assertTrue(paragraphs[1].isFocused)
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
+
+        viewModel.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+
+        val savedBlocks = repository.savedDocument?.blocks.orEmpty()
+        assertEquals("<b>Hello</b>", (savedBlocks[0] as NoteBlock.Heading).contentHtml)
+        assertEquals("<b>world</b>", (savedBlocks[1] as NoteBlock.Paragraph).contentHtml)
     }
 }
