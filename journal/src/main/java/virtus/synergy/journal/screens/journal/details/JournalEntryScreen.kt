@@ -136,8 +136,16 @@ fun JournalEntryScreenContent(
                         .navigationBarsPadding()
                         .imePadding(),
                     journalToolsState = state.paragraphTools,
+                    activeHeadingLevel = state.activeHeadingLevel,
+                    isHeadingPickerVisible = state.isHeadingPickerVisible,
                     onToolAction = { tool ->
                         onIntent(JournalDetailsIntent.ToolActionSelected(tool))
+                    },
+                    onHeadingLevelSelected = { level ->
+                        onIntent(JournalDetailsIntent.HeadingLevelSelected(level))
+                    },
+                    onDismissHeadingPicker = {
+                        onIntent(JournalDetailsIntent.HeadingPickerDismissed)
                     },
                 )
             }
@@ -159,7 +167,7 @@ fun JournalPage(
         itemsIndexed(paragraphs, key = { _, item -> item.index }) { index, paragraph ->
             PageRowInput(
                 modifier = Modifier.fillMaxWidth(),
-                isTitle = paragraph.isTitle,
+                headingLevel = paragraph.headingLevel,
                 isFocused = paragraph.isFocused,
                 textField = paragraph.textFieldValue,
                 spans = paragraph.spans,
@@ -191,9 +199,19 @@ private fun JournalContentPreview() {
                     title = "Title",
                     paragraph = listOf(
                         Paragraph(
-                            isTitle = true,
+                            headingLevel = 1,
                             data = "Title",
                             textFieldValue = TextFieldValue("Title"),
+                        ),
+                        Paragraph(
+                            headingLevel = 2,
+                            data = "Section",
+                            textFieldValue = TextFieldValue("Section"),
+                        ),
+                        Paragraph(
+                            headingLevel = 3,
+                            data = "Subsection",
+                            textFieldValue = TextFieldValue("Subsection"),
                         ),
                         Paragraph(
                             data = "Body",

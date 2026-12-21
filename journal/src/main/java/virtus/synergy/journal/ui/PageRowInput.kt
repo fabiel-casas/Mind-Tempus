@@ -2,6 +2,7 @@ package virtus.synergy.journal.ui
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -15,9 +16,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import virtus.synergy.design_system.components.atoms.MTSurface
 import virtus.synergy.design_system.components.atoms.MTSurfaceTone
 import virtus.synergy.design_system.preview.MTComponentPreview
@@ -26,23 +29,43 @@ import virtus.synergy.journal.screens.journal.details.Paragraph
 import virtus.synergy.repository.model.note.InlineStyleSpan
 
 /**
- * Page row input is a composable that represents a row of text input. It is used to display a paragraph
- * and allows the user to edit the text. It supports formatting options like bold and italic, and
- * supports adding new rows by pressing the enter key. This paragraph also supports Title formatting.
+ * Resolves the MindTempus typography scale for a journal block's heading hierarchy:
+ * - `1` (H1): top-level section title (`headlineLarge`)
+ * - `2` (H2): section heading (`headlineSmall`)
+ * - `3` (H3): subsection heading (`titleMedium`)
+ * - `null`: standard body text (`bodyLarge`)
+ */
+@Composable
+internal fun headingLevelTextStyle(headingLevel: Int?): TextStyle = when (headingLevel) {
+    1 -> MaterialTheme.typography.headlineLarge
+    2 -> MaterialTheme.typography.headlineSmall
+    3 -> MaterialTheme.typography.titleMedium
+    else -> MaterialTheme.typography.bodyLarge
+}
+
+/**
+ * Page row input represents an editable journal text block supporting H1/H2/H3 heading hierarchy,
+ * inline rich-text spans, and creating new rows via Enter.
  */
 @Composable
 fun PageRowInput(
     modifier: Modifier,
     isFocused: Boolean = false,
-    isTitle: Boolean = false,
+    headingLevel: Int? = null,
     textField: TextFieldValue,
     spans: List<InlineStyleSpan> = emptyList(),
     onParagraphTextChanged: (textField: TextFieldValue) -> Unit,
     onParagraphFocusChanged: (isFocused: Boolean) -> Unit,
     onAddNewRow: () -> Unit,
 ) {
+    val spacing = MindTempusTheme.spacing
+    val topSpacing = when (headingLevel) {
+        1 -> spacing.sm
+        2 -> spacing.xs
+        else -> 0.dp
+    }
     Row(
-        modifier = modifier,
+        modifier = modifier.padding(top = topSpacing),
     ) {
         val focusRequester = remember { FocusRequester() }
         val visualTransformation = remember(spans) {
@@ -53,11 +76,7 @@ fun PageRowInput(
                 focusRequester.requestFocus()
             }
         }
-        val textStyle = if (isTitle) {
-            MaterialTheme.typography.titleLarge
-        } else {
-            MaterialTheme.typography.bodyLarge
-        }
+        val textStyle = headingLevelTextStyle(headingLevel)
         TextField(
             modifier = Modifier
                 .fillMaxWidth()
@@ -103,6 +122,7 @@ private fun PageRowInputPreview() {
     val text = remember {
         Paragraph(
             data = "Quiet reflection on today.",
+            headingLevel = 1,
             textFieldValue = TextFieldValue("Quiet reflection on today."),
         )
     }
@@ -111,7 +131,7 @@ private fun PageRowInputPreview() {
             PageRowInput(
                 modifier = Modifier.fillMaxWidth(),
                 textField = text.textFieldValue,
-                isTitle = false,
+                headingLevel = text.headingLevel,
                 isFocused = false,
                 onParagraphTextChanged = {},
                 onParagraphFocusChanged = {},

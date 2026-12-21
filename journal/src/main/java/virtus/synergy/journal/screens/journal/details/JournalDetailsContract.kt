@@ -16,6 +16,8 @@ data class JournalDetailsState(
     val journalInfo: JournalInfo = JournalInfo(),
     val paragraphTools: List<JournalParagraphToolsState> = journalTools,
     val activeTypingStyles: Set<InlineTextStyle> = emptySet(),
+    val activeHeadingLevel: Int? = null,
+    val isHeadingPickerVisible: Boolean = false,
 ) : MviState
 
 sealed interface JournalDetailsIntent : MviIntent {
@@ -31,6 +33,8 @@ sealed interface JournalDetailsIntent : MviIntent {
     ) : JournalDetailsIntent
     data class AddNewRow(val index: Int) : JournalDetailsIntent
     data class ToolActionSelected(val tool: JournalParagraphToolsState) : JournalDetailsIntent
+    data class HeadingLevelSelected(val level: Int?) : JournalDetailsIntent
+    data object HeadingPickerDismissed : JournalDetailsIntent
     data object SaveClicked : JournalDetailsIntent
     data object BackClicked : JournalDetailsIntent
 }
@@ -52,9 +56,10 @@ data class Paragraph(
     val data: String = "",
     val spans: List<InlineStyleSpan> = emptyList(),
     val isFocused: Boolean = false,
-    val isTitle: Boolean = false,
-    val headingLevel: Int = 1,
-)
+    val headingLevel: Int? = null,
+) {
+    val isTitle: Boolean get() = headingLevel != null
+}
 
 fun Paragraph.newTextFieldValue(textRange: TextRange?): TextFieldValue {
     val safeSelection = textRange?.let {

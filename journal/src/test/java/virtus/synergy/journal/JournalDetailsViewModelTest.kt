@@ -320,14 +320,16 @@ class JournalDetailsViewModelTest {
     }
 
     @Test
-    fun titleToggleSwitchesBlockBetweenHeadingAndParagraphWhilePreservingSpans() = runTest {
+    fun titlePickerOpensAndSwitchesBlockBetweenH1H2H3AndParagraphWhilePreservingSpans() = runTest {
         val repository = FakeJournalRepository()
         val viewModel = JournalDetailsViewModel(repository, testDispatcher)
         viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
         advanceUntilIdle()
 
-        // First block starts as a Title heading
+        // First block starts as an H1 heading and picker is closed
         assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertEquals(1, viewModel.state.value.activeHeadingLevel)
+        assertFalse(viewModel.state.value.isHeadingPickerVisible)
 
         val initial = viewModel.state.value.journalInfo.paragraph.first()
         viewModel.onIntent(
@@ -337,8 +339,30 @@ class JournalDetailsViewModelTest {
             )
         )
         viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
-        // Toggle Title off -> becomes Paragraph while retaining Bold on "Daily"
+
+        // Tapping Title opens the floating heading menu
         viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
+        assertTrue(viewModel.state.value.isHeadingPickerVisible)
+
+        // Selecting H2 updates headingLevel to 2, closes menu, and preserves Bold
+        viewModel.onIntent(JournalDetailsIntent.HeadingLevelSelected(2))
+        assertFalse(viewModel.state.value.isHeadingPickerVisible)
+        assertEquals(2, viewModel.state.value.activeHeadingLevel)
+        assertEquals(2, viewModel.state.value.journalInfo.paragraph.first().headingLevel)
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+
+        // Selecting H3 updates headingLevel to 3
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
+        viewModel.onIntent(JournalDetailsIntent.HeadingLevelSelected(3))
+        assertEquals(3, viewModel.state.value.activeHeadingLevel)
+        assertEquals(3, viewModel.state.value.journalInfo.paragraph.first().headingLevel)
+
+        // Selecting Body (null) turns block into normal paragraph while retaining Bold on "Daily"
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
+        viewModel.onIntent(JournalDetailsIntent.HeadingLevelSelected(null))
+        assertFalse(viewModel.state.value.isHeadingPickerVisible)
+        assertEquals(null, viewModel.state.value.activeHeadingLevel)
         assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
         assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
 
@@ -348,6 +372,74 @@ class JournalDetailsViewModelTest {
         val savedBlock = repository.savedDocument?.blocks?.first()
         assertTrue(savedBlock is NoteBlock.Paragraph)
         assertEquals("<b>Daily</b> reflection", (savedBlock as NoteBlock.Paragraph).contentHtml)
+    }
+
+    @Test
+    fun headingHierarchyH1H2H3AndBodyRoundTripsAndUpdatesActiveLevelOnFocus() = runTest {
+        val hierarchyDoc = JournalNoteDocument(
+            blocks = listOf(
+                NoteBlock.Heading(id = "h1", level = 1, contentHtml = "Main Section"),
+                NoteBlock.Heading(id = "h2", level = 2, contentHtml = "Sub Section"),
+                NoteBlock.Heading(id = "h3", level = 3, contentHtml = "Detail Heading"),
+                NoteBlock.Paragraph(id = "p1", contentHtml = "Regular body text"),
+            ),
+        )
+        val repository = FakeJournalRepository(initialNote = JournalNoteCodec.encode(hierarchyDoc))
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        val paragraphs = viewModel.state.value.journalInfo.paragraph
+        assertEquals(4, paragraphs.size)
+        assertEquals(1, paragraphs[0].headingLevel)
+        assertEquals(2, paragraphs[1].headingLevel)
+        assertEquals(3, paragraphs[2].headingLevel)
+        assertEquals(null, paragraphs[3].headingLevel)
+        assertEquals(1, viewModel.state.value.activeHeadingLevel)
+
+        // Open picker, then dismiss cleanly via HeadingPickerDismissed
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
+        assertTrue(viewModel.state.value.isHeadingPickerVisible)
+        viewModel.onIntent(JournalDetailsIntent.HeadingPickerDismissed)
+        assertFalse(viewModel.state.value.isHeadingPickerVisible)
+
+        // Focus H2 -> activeHeadingLevel becomes 2
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphFocusChanged(
+                paragraph = paragraphs[1],
+                cursorSelection = TextRange(0),
+                isFocused = true,
+            )
+        )
+        assertEquals(2, viewModel.state.value.activeHeadingLevel)
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
+
+        // Focus H3 -> activeHeadingLevel becomes 3
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphFocusChanged(
+                paragraph = paragraphs[2],
+                cursorSelection = TextRange(0),
+                isFocused = true,
+            )
+        )
+        assertEquals(3, viewModel.state.value.activeHeadingLevel)
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
+
+        // Focus Body -> activeHeadingLevel becomes null and Title unhighlights
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphFocusChanged(
+                paragraph = paragraphs[3],
+                cursorSelection = TextRange(0),
+                isFocused = true,
+            )
+        )
+        assertEquals(null, viewModel.state.value.activeHeadingLevel)
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
+
+        // Save and verify exact levels persist in JournalNoteDocument
+        viewModel.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+        assertEquals(hierarchyDoc, repository.savedDocument)
     }
 
     @Test

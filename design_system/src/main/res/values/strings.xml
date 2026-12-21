@@ -37,4 +37,12 @@
     <string name="tools_text_formating_italic">Italic</string>
     <string name="tools_text_formating_underline">Underline</string>
     <string name="tools_text_formating_strikethrough">Strikethrough</string>
+    <string name="tools_heading_h1">Title 1</string>
+    <string name="tools_heading_h2">Title 2</string>
+    <string name="tools_heading_h3">Title 3</string>
+    <string name="tools_heading_body">Normal text</string>
+    <string name="tools_heading_badge_h1">H1</string>
+    <string name="tools_heading_badge_h2">H2</string>
+    <string name="tools_heading_badge_h3">H3</string>
+    <string name="tools_heading_selected">Selected</string>
 </resources>

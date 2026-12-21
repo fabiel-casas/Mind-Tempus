@@ -46,6 +46,10 @@ class JournalDetailsViewModel(
             )
             is JournalDetailsIntent.AddNewRow -> onAddNewRow(intent.index)
             is JournalDetailsIntent.ToolActionSelected -> onToolActionSelected(intent.tool)
+            is JournalDetailsIntent.HeadingLevelSelected -> onHeadingLevelSelected(intent.level)
+            JournalDetailsIntent.HeadingPickerDismissed -> updateState {
+                copy(isHeadingPickerVisible = false)
+            }
             JournalDetailsIntent.SaveClicked -> onSaveJournalNotes()
             JournalDetailsIntent.BackClicked -> emitEffect(JournalDetailsEffect.NavigateBack)
         }
@@ -80,9 +84,11 @@ class JournalDetailsViewModel(
                             emotionalIndex = entry.emotionalLevel,
                         ),
                         activeTypingStyles = initialActiveStyles,
+                        activeHeadingLevel = first.headingLevel,
+                        isHeadingPickerVisible = false,
                         paragraphTools = buildToolsState(
                             tools = paragraphTools,
-                            isTitle = first.isTitle,
+                            headingLevel = first.headingLevel,
                             activeStyles = initialActiveStyles,
                         ),
                     )
@@ -122,9 +128,11 @@ class JournalDetailsViewModel(
                         }
                     ),
                     activeTypingStyles = activeStyles,
+                    activeHeadingLevel = currentParagraph.headingLevel,
+                    isHeadingPickerVisible = false,
                     paragraphTools = buildToolsState(
                         tools = paragraphTools,
-                        isTitle = currentParagraph.isTitle,
+                        headingLevel = currentParagraph.headingLevel,
                         activeStyles = activeStyles,
                     ),
                 )
@@ -163,7 +171,7 @@ class JournalDetailsViewModel(
                     data = line.plainText,
                     spans = line.spans,
                     isFocused = isLastAdded,
-                    isTitle = false,
+                    headingLevel = null,
                     textFieldValue = TextFieldValue(
                         text = line.plainText,
                         selection = TextRange(cursorOffset),
@@ -192,9 +200,11 @@ class JournalDetailsViewModel(
                     copy(
                         journalInfo = journalInfo.copy(paragraph = newParagraphs),
                         activeTypingStyles = nextActiveStyles,
+                        activeHeadingLevel = focusedAdded.headingLevel,
+                        isHeadingPickerVisible = false,
                         paragraphTools = buildToolsState(
                             tools = paragraphTools,
-                            isTitle = focusedAdded.isTitle,
+                            headingLevel = focusedAdded.headingLevel,
                             activeStyles = nextActiveStyles,
                         ),
                     )
@@ -232,9 +242,11 @@ class JournalDetailsViewModel(
                     }
                 ),
                 activeTypingStyles = nextTypingStyles,
+                activeHeadingLevel = currentParagraph.headingLevel,
+                isHeadingPickerVisible = false,
                 paragraphTools = buildToolsState(
                     tools = paragraphTools,
-                    isTitle = currentParagraph.isTitle,
+                    headingLevel = currentParagraph.headingLevel,
                     activeStyles = nextTypingStyles,
                 ),
             )
@@ -269,7 +281,7 @@ class JournalDetailsViewModel(
                             data = "",
                             spans = emptyList(),
                             isFocused = true,
-                            isTitle = false,
+                            headingLevel = null,
                             textFieldValue = TextFieldValue(""),
                         ),
                     )
@@ -277,9 +289,11 @@ class JournalDetailsViewModel(
             copy(
                 journalInfo = journalInfo.copy(paragraph = newParagraphs),
                 activeTypingStyles = emptySet(),
+                activeHeadingLevel = null,
+                isHeadingPickerVisible = false,
                 paragraphTools = buildToolsState(
                     tools = paragraphTools,
-                    isTitle = false,
+                    headingLevel = null,
                     activeStyles = emptySet(),
                 ),
             )
@@ -292,24 +306,8 @@ class JournalDetailsViewModel(
 
         when (toolState.type) {
             JournalParagraphTools.Title -> {
-                val toggledTitle = !focusedParagraph.isTitle
                 updateState {
-                    copy(
-                        journalInfo = journalInfo.copy(
-                            paragraph = journalInfo.paragraph.map { paragraph ->
-                                if (paragraph.index == focusedParagraph.index) {
-                                    paragraph.copy(isTitle = toggledTitle)
-                                } else {
-                                    paragraph
-                                }
-                            }
-                        ),
-                        paragraphTools = buildToolsState(
-                            tools = paragraphTools,
-                            isTitle = toggledTitle,
-                            activeStyles = activeTypingStyles,
-                        ),
-                    )
+                    copy(isHeadingPickerVisible = !isHeadingPickerVisible)
                 }
             }
 
@@ -317,6 +315,40 @@ class JournalDetailsViewModel(
             JournalParagraphTools.Italic -> toggleInlineStyle(focusedParagraph, InlineTextStyle.ITALIC)
             JournalParagraphTools.Underline -> toggleInlineStyle(focusedParagraph, InlineTextStyle.UNDERLINE)
             JournalParagraphTools.StrikeThrough -> toggleInlineStyle(focusedParagraph, InlineTextStyle.STRIKETHROUGH)
+        }
+    }
+
+    private fun onHeadingLevelSelected(level: Int?) {
+        val focusedParagraph = currentState.journalInfo.paragraph.firstOrNull { it.isFocused }
+            ?: run {
+                updateState { copy(isHeadingPickerVisible = false) }
+                return
+            }
+
+        val normalizedLevel = level?.coerceIn(
+            NoteBlock.Heading.MIN_HEADING_LEVEL,
+            NoteBlock.Heading.MAX_HEADING_LEVEL,
+        )
+
+        updateState {
+            copy(
+                journalInfo = journalInfo.copy(
+                    paragraph = journalInfo.paragraph.map { paragraph ->
+                        if (paragraph.index == focusedParagraph.index) {
+                            paragraph.copy(headingLevel = normalizedLevel)
+                        } else {
+                            paragraph
+                        }
+                    }
+                ),
+                activeHeadingLevel = normalizedLevel,
+                isHeadingPickerVisible = false,
+                paragraphTools = buildToolsState(
+                    tools = paragraphTools,
+                    headingLevel = normalizedLevel,
+                    activeStyles = activeTypingStyles,
+                ),
+            )
         }
     }
 
@@ -331,9 +363,10 @@ class JournalDetailsViewModel(
                 }
                 copy(
                     activeTypingStyles = nextTypingStyles,
+                    isHeadingPickerVisible = false,
                     paragraphTools = buildToolsState(
                         tools = paragraphTools,
-                        isTitle = focusedParagraph.isTitle,
+                        headingLevel = focusedParagraph.headingLevel,
                         activeStyles = nextTypingStyles,
                     ),
                 )
@@ -364,9 +397,10 @@ class JournalDetailsViewModel(
                         }
                     ),
                     activeTypingStyles = nextActiveStyles,
+                    isHeadingPickerVisible = false,
                     paragraphTools = buildToolsState(
                         tools = paragraphTools,
-                        isTitle = focusedParagraph.isTitle,
+                        headingLevel = focusedParagraph.headingLevel,
                         activeStyles = nextActiveStyles,
                     ),
                 )
@@ -410,9 +444,11 @@ class JournalDetailsViewModel(
                     }
                 ),
                 activeTypingStyles = activeStyles,
+                activeHeadingLevel = currentParagraph.headingLevel,
+                isHeadingPickerVisible = false,
                 paragraphTools = buildToolsState(
                     tools = paragraphTools,
-                    isTitle = currentParagraph.isTitle,
+                    headingLevel = currentParagraph.headingLevel,
                     activeStyles = activeStyles,
                 ),
             )
@@ -435,7 +471,6 @@ class JournalDetailsViewModel(
                             index = block.id,
                             data = decoded.plainText,
                             spans = decoded.spans,
-                            isTitle = true,
                             headingLevel = block.clampedLevel,
                             textFieldValue = TextFieldValue(
                                 text = decoded.plainText,
@@ -453,7 +488,7 @@ class JournalDetailsViewModel(
                             index = block.id,
                             data = decoded.plainText,
                             spans = decoded.spans,
-                            isTitle = false,
+                            headingLevel = null,
                             textFieldValue = TextFieldValue(
                                 text = decoded.plainText,
                                 selection = TextRange(decoded.plainText.length),
@@ -476,7 +511,7 @@ class JournalDetailsViewModel(
                 Paragraph(
                     data = "",
                     spans = emptyList(),
-                    isTitle = true,
+                    headingLevel = NoteBlock.Heading.MIN_HEADING_LEVEL,
                     textFieldValue = TextFieldValue(""),
                 )
             )
@@ -503,11 +538,12 @@ class JournalDetailsViewModel(
         appendPreservedAfter(null)
         for (paragraph in paragraphs) {
             val encodedHtml = InlineHtmlSanitizer.encode(paragraph.data, paragraph.spans)
-            if (paragraph.isTitle) {
+            val level = paragraph.headingLevel
+            if (level != null) {
                 blocks.add(
                     NoteBlock.Heading(
                         id = paragraph.index,
-                        level = paragraph.headingLevel,
+                        level = level,
                         contentHtml = encodedHtml,
                     )
                 )
@@ -534,11 +570,11 @@ class JournalDetailsViewModel(
 
     private fun buildToolsState(
         tools: List<JournalParagraphToolsState>,
-        isTitle: Boolean,
+        headingLevel: Int?,
         activeStyles: Set<InlineTextStyle>,
     ): List<JournalParagraphToolsState> = tools.map { tool ->
         when (tool.type) {
-            JournalParagraphTools.Title -> tool.copy(isSelected = isTitle)
+            JournalParagraphTools.Title -> tool.copy(isSelected = headingLevel != null)
             JournalParagraphTools.Bold -> tool.copy(isSelected = InlineTextStyle.BOLD in activeStyles)
             JournalParagraphTools.Italic -> tool.copy(isSelected = InlineTextStyle.ITALIC in activeStyles)
             JournalParagraphTools.Underline -> tool.copy(isSelected = InlineTextStyle.UNDERLINE in activeStyles)

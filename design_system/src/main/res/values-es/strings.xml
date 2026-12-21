@@ -39,4 +39,12 @@
     <string name="tools_text_formating_italic">Cursiva</string>
     <string name="tools_text_formating_underline">Subrayado</string>
     <string name="tools_text_formating_strikethrough">Tachado</string>
+    <string name="tools_heading_h1">Título 1</string>
+    <string name="tools_heading_h2">Título 2</string>
+    <string name="tools_heading_h3">Título 3</string>
+    <string name="tools_heading_body">Texto normal</string>
+    <string name="tools_heading_badge_h1">H1</string>
+    <string name="tools_heading_badge_h2">H2</string>
+    <string name="tools_heading_badge_h3">H3</string>
+    <string name="tools_heading_selected">Seleccionado</string>
 </resources>
