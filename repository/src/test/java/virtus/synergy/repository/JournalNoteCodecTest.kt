@@ -210,4 +210,100 @@ class JournalNoteCodecTest {
         assertEquals(plain, decoded.plainText)
         assertEquals(InlineHtmlSanitizer.normalizeSpans(spans, plain.length), decoded.spans)
     }
+
+    @Test
+    fun decodeClampsOutOfRangeHeadingLevelsAndAudioMetadata() {
+        val raw = """
+            {
+              "schemaVersion": 1,
+              "blocks": [
+                { "id": "h-low", "type": "heading", "level": 0, "contentHtml": "Low" },
+                { "id": "h-high", "type": "heading", "level": 9, "contentHtml": "High" },
+                {
+                  "id": "a-1",
+                  "type": "audio",
+                  "mediaId": "m-1",
+                  "relativePath": "media/audio/e1/m-1.m4a",
+                  "durationMs": -500,
+                  "recordedAt": "2026-12-19T10:00:00Z",
+                  "waveformPeaks": [-0.5, 0.4, 2.5]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = JournalNoteCodec.decode(raw)
+        assertEquals(1, (decoded.blocks[0] as NoteBlock.Heading).level)
+        assertEquals(3, (decoded.blocks[1] as NoteBlock.Heading).level)
+
+        val audio = decoded.blocks[2] as NoteBlock.Audio
+        assertEquals(0L, audio.durationMs)
+        assertEquals(listOf(0f, 0.4f, 1f), audio.waveformPeaks)
+    }
+
+    @Test
+    fun decodeDegradesMalformedMediaBlocksToUnknownWithoutThrowing() {
+        val raw = """
+            {
+              "schemaVersion": 1,
+              "blocks": [
+                { "id": "bad-audio", "type": "audio", "durationMs": 1000 },
+                { "id": "bad-image", "type": "image", "mediaId": "m-2" }
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = JournalNoteCodec.decode(raw)
+        assertEquals(2, decoded.blocks.size)
+        assertTrue(decoded.blocks[0] is NoteBlock.Unknown)
+        assertEquals("audio", (decoded.blocks[0] as NoteBlock.Unknown).rawType)
+        assertTrue(decoded.blocks[1] is NoteBlock.Unknown)
+        assertEquals("image", (decoded.blocks[1] as NoteBlock.Unknown).rawType)
+    }
+
+    @Test
+    fun previewTruncatesLongTextAndSkipsIncompleteTranscriptions() {
+        val longDoc = JournalNoteDocument(
+            blocks = listOf(
+                NoteBlock.Paragraph(
+                    id = "p-1",
+                    contentHtml = "  <b>Mindful</b>   breathing   helps   settle   racing   thoughts  ",
+                ),
+            ),
+        )
+        assertEquals("Mindful breathing", longDoc.toPlainTextPreview(maxChars = 17))
+
+        val mediaFallbackDoc = JournalNoteDocument(
+            blocks = listOf(
+                NoteBlock.Audio(
+                    id = "a-1",
+                    mediaId = "m-1",
+                    relativePath = "media/audio/e1/m-1.m4a",
+                    durationMs = 5000L,
+                    recordedAt = "2026-12-19T10:00:00Z",
+                    transcription = AudioTranscription(
+                        status = TranscriptionStatus.IN_PROGRESS,
+                        text = "Partial hypothesis",
+                    ),
+                ),
+                NoteBlock.Image(
+                    id = "i-1",
+                    mediaId = "m-2",
+                    relativePath = "media/images/e1/m-2.webp",
+                    widthPx = 800,
+                    heightPx = 600,
+                    captionHtml = "Quiet <i>park</i> walk",
+                    capturedAt = "2026-12-19T10:05:00Z",
+                ),
+            ),
+        )
+        assertEquals("Quiet park walk", mediaFallbackDoc.toPlainTextPreview())
+
+        val summary = mediaFallbackDoc.extractSummaryMetadata()
+        assertTrue(summary.hasAudio)
+        assertTrue(summary.hasImages)
+        assertEquals(1, summary.audioCount)
+        assertEquals(1, summary.imageCount)
+        assertEquals(3, summary.wordCount)
+    }
 }

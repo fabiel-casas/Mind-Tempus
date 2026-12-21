@@ -155,4 +155,39 @@ class TimelineViewModelTest {
         assertEquals("Evening & tea", items["canonical-entry"]?.description)
         assertEquals("Voice note reflection", items["audio-entry"]?.description)
     }
+
+    @Test
+    fun handlesEmptyNotesAndLiteralAngleBracketsInTimelinePreviews() = runTest {
+        val emptyEntry = JournalEntry(
+            id = "empty-entry",
+            emotionalLevel = 3,
+            emoji = "\uD83D\uDE10",
+            note = "",
+            creationTime = ZonedDateTime.of(2026, 4, 15, 8, 0, 0, 0, ZoneId.of("UTC")),
+        )
+        val literalCharsJson = JournalNoteCodec.encode(
+            JournalNoteDocument(
+                blocks = listOf(
+                    NoteBlock.Paragraph(
+                        id = "p-1",
+                        contentHtml = "Score 3 &lt; 5 &amp; &lt;b&gt;literal&lt;/b&gt;",
+                    ),
+                ),
+            ),
+        )
+        val literalEntry = JournalEntry(
+            id = "literal-entry",
+            emotionalLevel = 4,
+            emoji = "\uD83D\uDE42",
+            note = literalCharsJson,
+            creationTime = ZonedDateTime.of(2026, 4, 15, 9, 0, 0, 0, ZoneId.of("UTC")),
+        )
+
+        val viewModel = TimelineViewModel(FakeJournalRepository(listOf(emptyEntry, literalEntry)))
+        advanceUntilIdle()
+
+        val items = viewModel.state.value.groupedEntries.values.flatten().associateBy { it.id }
+        assertEquals("", items["empty-entry"]?.description)
+        assertEquals("Score 3 < 5 & <b>literal</b>", items["literal-entry"]?.description)
+    }
 }

@@ -318,4 +318,167 @@ class JournalDetailsViewModelTest {
         assertEquals("<b>Hello</b>", (savedBlocks[0] as NoteBlock.Heading).contentHtml)
         assertEquals("<b>world</b>", (savedBlocks[1] as NoteBlock.Paragraph).contentHtml)
     }
+
+    @Test
+    fun titleToggleSwitchesBlockBetweenHeadingAndParagraphWhilePreservingSpans() = runTest {
+        val repository = FakeJournalRepository()
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        // First block starts as a Title heading
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
+
+        val initial = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = initial,
+                textField = TextFieldValue("Daily reflection", TextRange(0, 5)),
+            )
+        )
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
+        // Toggle Title off -> becomes Paragraph while retaining Bold on "Daily"
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+
+        viewModel.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+
+        val savedBlock = repository.savedDocument?.blocks?.first()
+        assertTrue(savedBlock is NoteBlock.Paragraph)
+        assertEquals("<b>Daily</b> reflection", (savedBlock as NoteBlock.Paragraph).contentHtml)
+    }
+
+    @Test
+    fun switchingFocusBetweenParagraphsUpdatesToolbarAndIgnoresFocusLossEvents() = runTest {
+        val initialDoc = JournalNoteDocument(
+            blocks = listOf(
+                NoteBlock.Heading(id = "h-1", level = 1, contentHtml = "<b>Bold Title</b>"),
+                NoteBlock.Paragraph(id = "p-1", contentHtml = "<i>Italic Body</i>"),
+            ),
+        )
+        val repository = FakeJournalRepository(initialNote = JournalNoteCodec.encode(initialDoc))
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        // Initially focused on heading at end of "Bold Title"
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Italic))
+
+        val heading = viewModel.state.value.journalInfo.paragraph[0]
+        val body = viewModel.state.value.journalInfo.paragraph[1]
+
+        // Focus moves to body paragraph, then Compose fires focus-lost for heading
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphFocusChanged(
+                paragraph = body,
+                cursorSelection = TextRange(3),
+                isFocused = true,
+            )
+        )
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphFocusChanged(
+                paragraph = heading,
+                cursorSelection = TextRange(10),
+                isFocused = false,
+            )
+        )
+
+        val paragraphs = viewModel.state.value.journalInfo.paragraph
+        assertFalse(paragraphs[0].isFocused)
+        assertTrue(paragraphs[1].isFocused)
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+    }
+
+    @Test
+    fun addNewRowAndBackClickedUpdateStateAndEmitNavigateBackWithoutSaving() = runTest {
+        val repository = FakeJournalRepository()
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+
+        viewModel.onIntent(JournalDetailsIntent.AddNewRow(index = 0))
+        val paragraphs = viewModel.state.value.journalInfo.paragraph
+        assertEquals(2, paragraphs.size)
+        assertFalse(paragraphs[0].isFocused)
+        assertTrue(paragraphs[1].isFocused)
+        assertFalse(paragraphs[1].isTitle)
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Bold))
+
+        viewModel.onIntent(JournalDetailsIntent.BackClicked)
+        advanceUntilIdle()
+        assertEquals(JournalDetailsEffect.NavigateBack, viewModel.effects.first())
+        assertEquals(null, repository.savedNote)
+    }
+
+    @Test
+    fun deletingCharactersInsideStyledSpanUpdatesSpansAndToolbarCleanly() = runTest {
+        val initialDoc = JournalNoteDocument(
+            blocks = listOf(
+                NoteBlock.Paragraph(id = "p-1", contentHtml = "Hi <b>bold</b> end"),
+            ),
+        )
+        val repository = FakeJournalRepository(initialNote = JournalNoteCodec.encode(initialDoc))
+        val viewModel = JournalDetailsViewModel(repository, testDispatcher)
+        viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        // Delete "ld" from "bold" -> "Hi bo end" with cursor at 5 (inside bold)
+        val p = viewModel.state.value.journalInfo.paragraph.first()
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = p,
+                textField = TextFieldValue("Hi bo end", TextRange(5)),
+            )
+        )
+        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+
+        viewModel.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+
+        val savedBlock = repository.savedDocument?.blocks?.first() as NoteBlock.Paragraph
+        assertEquals("Hi <b>bo</b> end", savedBlock.contentHtml)
+    }
+
+    @Test
+    fun saveAndReloadRoundTripsLiteralHtmlCharactersAndOverlappingStyles() = runTest {
+        val repository = FakeJournalRepository()
+        val firstEditor = JournalDetailsViewModel(repository, testDispatcher)
+        firstEditor.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        val p = firstEditor.state.value.journalInfo.paragraph.first()
+        val literalText = "2 < 3 & <b>raw</b>"
+        firstEditor.onIntent(
+            JournalDetailsIntent.ParagraphTextChanged(
+                paragraph = p,
+                textField = TextFieldValue(literalText, TextRange(0, 5)),
+            )
+        )
+        firstEditor.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Underline)))
+        firstEditor.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.StrikeThrough)))
+        firstEditor.onIntent(JournalDetailsIntent.SaveClicked)
+        advanceUntilIdle()
+
+        val savedRaw = repository.savedNote.orEmpty()
+        val reloadedRepository = FakeJournalRepository(initialNote = savedRaw)
+        val secondEditor = JournalDetailsViewModel(reloadedRepository, testDispatcher)
+        secondEditor.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
+        advanceUntilIdle()
+
+        val reloadedParagraph = secondEditor.state.value.journalInfo.paragraph.first()
+        assertEquals(literalText, reloadedParagraph.data)
+        assertEquals(2, reloadedParagraph.spans.size)
+        assertTrue(reloadedParagraph.spans.any { it.style == InlineTextStyle.UNDERLINE && it.start == 0 && it.end == 5 })
+        assertTrue(reloadedParagraph.spans.any { it.style == InlineTextStyle.STRIKETHROUGH && it.start == 0 && it.end == 5 })
+    }
 }
