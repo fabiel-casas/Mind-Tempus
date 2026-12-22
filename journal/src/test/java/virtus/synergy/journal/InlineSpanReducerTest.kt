@@ -181,4 +181,117 @@ class InlineSpanReducerTest {
         )
         assertTrue(cleared.isEmpty())
     }
+
+    @Test
+    fun splitHeadingAtNewlineSplitsFirstLineAndBlankLineBodyParagraphs() {
+        val text = "Title\nLine A\nLine B\n\nSecond para"
+        val spans = listOf(
+            InlineStyleSpan(0, 5, InlineTextStyle.BOLD),
+            InlineStyleSpan(6, 19, InlineTextStyle.ITALIC),
+            InlineStyleSpan(21, 32, InlineTextStyle.UNDERLINE),
+        )
+
+        val segments = InlineSpanReducer.splitHeadingAtNewline(text, spans)
+
+        assertEquals(3, segments.size)
+        assertEquals("Title", segments[0].content.plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 5, InlineTextStyle.BOLD)), segments[0].content.spans)
+        assertEquals("Line A\nLine B", segments[1].content.plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 13, InlineTextStyle.ITALIC)), segments[1].content.spans)
+        assertEquals("Second para", segments[2].content.plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 11, InlineTextStyle.UNDERLINE)), segments[2].content.spans)
+    }
+
+    @Test
+    fun splitParagraphAtBlankLinesPreservesSingleNewlinesAndSplitsDoubleNewlines() {
+        val text = "Line 1\nLine 2\n\nPara 2\n\n\nPara 3"
+        val spans = listOf(
+            InlineStyleSpan(0, 13, InlineTextStyle.BOLD),
+            InlineStyleSpan(15, 21, InlineTextStyle.ITALIC),
+        )
+
+        val segments = InlineSpanReducer.splitParagraphAtBlankLines(text, spans)
+
+        assertEquals(3, segments.size)
+        assertEquals("Line 1\nLine 2", segments[0].content.plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 13, InlineTextStyle.BOLD)), segments[0].content.spans)
+        assertEquals("Para 2", segments[1].content.plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 6, InlineTextStyle.ITALIC)), segments[1].content.spans)
+        assertEquals("Para 3", segments[2].content.plainText)
+        assertTrue(segments[2].content.spans.isEmpty())
+    }
+
+    @Test
+    fun resolveCursorInSegmentsMapsNormalAndSeparatorGapOffsets() {
+        val segments = InlineSpanReducer.splitParagraphAtBlankLines("Alpha\n\nBeta", emptyList())
+
+        // Cursor right inside the consumed \n\n gap (offset 6) snaps to segment 1 offset 0
+        assertEquals(1 to 0, InlineSpanReducer.resolveCursorInSegments(segments, 6))
+        // Cursor at start of "Beta" (offset 7) maps to segment 1 offset 0
+        assertEquals(1 to 0, InlineSpanReducer.resolveCursorInSegments(segments, 7))
+        // Cursor inside "Beta" (offset 9) maps to segment 1 offset 2
+        assertEquals(1 to 2, InlineSpanReducer.resolveCursorInSegments(segments, 9))
+        // Cursor at end of "Alpha\n\n" trailing empty segment maps to segment 1 offset 0
+        val trailingEmpty = InlineSpanReducer.splitParagraphAtBlankLines("Alpha\n\n", emptyList())
+        assertEquals(1 to 0, InlineSpanReducer.resolveCursorInSegments(trailingEmpty, 7))
+    }
+
+    @Test
+    fun extractLineRangeAtSelectionSplitsMiddleAndTrailingLinesWithSpans() {
+        val text = "First line\nSecond line\nThird line"
+        val spans = listOf(
+            InlineStyleSpan(0, 5, InlineTextStyle.BOLD),
+            InlineStyleSpan(11, 17, InlineTextStyle.ITALIC),
+            InlineStyleSpan(23, 28, InlineTextStyle.UNDERLINE),
+        )
+
+        val middle = InlineSpanReducer.extractLineRangeAtSelection(
+            plainText = text,
+            spans = spans,
+            selectionStart = 14,
+            selectionEnd = 14,
+        )
+        assertEquals("First line", middle.before?.plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 5, InlineTextStyle.BOLD)), middle.before?.spans)
+        assertEquals(1, middle.targetLines.size)
+        assertEquals("Second line", middle.targetLines.first().plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 6, InlineTextStyle.ITALIC)), middle.targetLines.first().spans)
+        assertEquals(3, middle.selectionStartInFocusedLine)
+        assertEquals(3, middle.selectionEndInFocusedLine)
+        assertEquals("Third line", middle.after?.plainText)
+        assertEquals(listOf(InlineStyleSpan(0, 5, InlineTextStyle.UNDERLINE)), middle.after?.spans)
+
+        val trailingBlank = InlineSpanReducer.extractLineRangeAtSelection(
+            plainText = "Body line\n",
+            spans = emptyList(),
+            selectionStart = 10,
+            selectionEnd = 10,
+        )
+        assertEquals("Body line", trailingBlank.before?.plainText)
+        assertEquals("", trailingBlank.targetLines.first().plainText)
+        assertEquals(null, trailingBlank.after)
+        assertEquals(0, trailingBlank.selectionStartInFocusedLine)
+    }
+
+    @Test
+    fun mergeRichTextCombinesAndNormalizesAdjacentSpans() {
+        val merged = InlineSpanReducer.mergeRichText(
+            firstText = "Calm ",
+            firstSpans = listOf(InlineStyleSpan(0, 5, InlineTextStyle.BOLD)),
+            secondText = "morning",
+            secondSpans = listOf(
+                InlineStyleSpan(0, 7, InlineTextStyle.BOLD),
+                InlineStyleSpan(0, 7, InlineTextStyle.ITALIC),
+            ),
+        )
+
+        assertEquals("Calm morning", merged.plainText)
+        assertEquals(
+            listOf(
+                InlineStyleSpan(0, 12, InlineTextStyle.BOLD),
+                InlineStyleSpan(5, 12, InlineTextStyle.ITALIC),
+            ),
+            merged.spans,
+        )
+    }
 }

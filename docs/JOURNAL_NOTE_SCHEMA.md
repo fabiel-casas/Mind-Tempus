@@ -91,7 +91,7 @@ Represents the entry's main title (`level = 1`) or inline section headings (`lev
 ---
 
 #### B. `paragraph`
-Represents a single body paragraph. Pressing Enter creates a new `paragraph` block rather than embedding `<br>` or `<p>` tags.
+Represents a single body paragraph. Single Enter inserts a soft line break (`\n`) within the same `paragraph` block (never `<br>` or `<p>` HTML tags), while double Enter (`\n\n`) or switching to another block type splits/creates a new block. Pressing single Enter inside a `heading` immediately creates a new `paragraph` block below it.
 
 ```json
 {

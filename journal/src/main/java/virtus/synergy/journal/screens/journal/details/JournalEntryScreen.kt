@@ -1,7 +1,10 @@
 package virtus.synergy.journal.screens.journal.details
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,6 +28,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -110,10 +115,15 @@ fun JournalEntryScreenContent(
                     .fillMaxSize()
                     .padding(paddingValues),
             ) {
-                Box(modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
                     JournalPage(
-                        modifier = Modifier,
+                        modifier = Modifier.fillMaxSize(),
                         paragraphs = state.journalInfo.paragraph,
+                        focusRequestVersion = state.focusRequestVersion,
                         onJournalEntryTextChanged = { paragraph, textField ->
                             onIntent(JournalDetailsIntent.ParagraphTextChanged(paragraph, textField))
                         },
@@ -126,8 +136,11 @@ fun JournalEntryScreenContent(
                                 )
                             )
                         },
-                        onNewRowAdded = { index ->
-                            onIntent(JournalDetailsIntent.AddNewRow(index))
+                        onBackspaceAtStart = { paragraphId ->
+                            onIntent(JournalDetailsIntent.BackspaceAtStart(paragraphId))
+                        },
+                        onEmptyCanvasClicked = {
+                            onIntent(JournalDetailsIntent.FocusLastParagraph)
                         },
                     )
                 }
@@ -157,18 +170,40 @@ fun JournalEntryScreenContent(
 fun JournalPage(
     modifier: Modifier = Modifier,
     paragraphs: List<Paragraph>,
+    focusRequestVersion: Long = 0L,
     onJournalEntryTextChanged: (paragraph: Paragraph, textField: TextFieldValue) -> Unit,
     onParagraphFocusChanged: (paragraph: Paragraph, cursorSelection: TextRange, isFocused: Boolean) -> Unit,
-    onNewRowAdded: (index: Int) -> Unit = {},
+    onBackspaceAtStart: (paragraphId: String) -> Unit = {},
+    onEmptyCanvasClicked: () -> Unit = {},
 ) {
+    val listState = rememberLazyListState()
+    val focusedIndex = paragraphs.indexOfFirst { it.isFocused }
+    val spacing = MindTempusTheme.spacing
+
+    LaunchedEffect(focusedIndex, paragraphs.size, focusRequestVersion) {
+        if (focusedIndex >= 0 && focusRequestVersion > 0L) {
+            val isVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == focusedIndex }
+            if (!isVisible) {
+                listState.animateScrollToItem(focusedIndex)
+            }
+        }
+    }
+
     LazyColumn(
-        modifier = modifier.padding(horizontal = MindTempusTheme.spacing.sm),
+        state = listState,
+        modifier = modifier,
+        contentPadding = PaddingValues(
+            horizontal = spacing.md,
+            vertical = spacing.sm,
+        ),
     ) {
         itemsIndexed(paragraphs, key = { _, item -> item.index }) { index, paragraph ->
             PageRowInput(
                 modifier = Modifier.fillMaxWidth(),
-                headingLevel = paragraph.headingLevel,
+                isFirstRow = index == 0,
                 isFocused = paragraph.isFocused,
+                focusRequestVersion = focusRequestVersion,
+                headingLevel = paragraph.headingLevel,
                 textField = paragraph.textFieldValue,
                 spans = paragraph.spans,
                 onParagraphTextChanged = {
@@ -181,9 +216,22 @@ fun JournalPage(
                         isFocused,
                     )
                 },
-                onAddNewRow = {
-                    onNewRowAdded(index)
+                onBackspaceAtStart = {
+                    onBackspaceAtStart(paragraph.index)
                 },
+            )
+        }
+        item(key = "journal_canvas_trailing_spacer") {
+            val spacerInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillParentMaxHeight(0.45f)
+                    .clickable(
+                        interactionSource = spacerInteraction,
+                        indication = null,
+                        onClick = onEmptyCanvasClicked,
+                    ),
             )
         }
     }
@@ -214,8 +262,12 @@ private fun JournalContentPreview() {
                             textFieldValue = TextFieldValue("Subsection"),
                         ),
                         Paragraph(
-                            data = "Body",
-                            textFieldValue = TextFieldValue("Body"),
+                            data = "First line of a body paragraph\nSecond line inside the same paragraph",
+                            textFieldValue = TextFieldValue("First line of a body paragraph\nSecond line inside the same paragraph"),
+                        ),
+                        Paragraph(
+                            data = "Separate paragraph row created with double Enter.",
+                            textFieldValue = TextFieldValue("Separate paragraph row created with double Enter."),
                         ),
                     ),
                     emoji = "\uD83D\uDE0A",

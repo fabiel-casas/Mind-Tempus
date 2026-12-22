@@ -82,8 +82,17 @@ MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See
 - **Dependency Catalog:** Declare all dependency versions and artifacts in `gradle/libs.versions.toml` — never hardcode version numbers in module `build.gradle.kts` files.
 - **Architecture Pattern (MVI):** Pure Kotlin Coroutines **Model–View–Intent** using `MviViewModel<S, I, E>` from `:core`:
   - `<Feature>Contract.kt` defines immutable `<Feature>State : MviState`, sealed `<Feature>Intent : MviIntent`, and sealed `<Feature>Effect : MviEffect`.
-  - `<Feature>ViewModel.kt` extends `MviViewModel`, injects repositories from `:repository` (plus `ioDispatcher: CoroutineDispatcher = Dispatchers.IO` for deterministic testing), reduces state via `updateState { copy(...) }`, and emits one-shot side effects via `emitEffect(...)`.
+  - `<Feature>ViewModel.kt` extends `MviViewModel`, stays a **thin orchestrator** that routes `onIntent(...)` to use cases, reduces state via `updateState { copy(...) }`, and emits one-shot side effects via `emitEffect(...)` (injecting `ioDispatcher: CoroutineDispatcher = Dispatchers.IO` for deterministic testing).
   - Screens split into a stateful route wrapper (`<Name>Screen`, collecting `state` with `collectAsStateWithLifecycle()` and handling `effects` in `LaunchedEffect`) and a stateless, previewable `<Name>Content(state, onIntent)` composable.
+- **Layered Responsibilities (Clean Code & SRP):**
+  - Separate concerns across dedicated layers instead of growing monolithic ViewModels or embedding business logic in Composables:
+    - **`domain/usecase/` (Use Cases):** Single-responsibility classes (e.g., `LoadJournalEntryUseCase`, `EditParagraphTextUseCase`) encapsulating one business rule, repository operation, or complex state transition each.
+    - **`domain/mapper/` (Mappers):** Pure-Kotlin, stateless translators converting between `:repository` domain models and UI/presentation models (or vice versa) without side effects.
+    - **`screens/` (ViewModels & Composables):** ViewModels coordinate intents, coroutines, state, and effects; Composables render state and dispatch intents only.
+- **Dependency Injection & Memory Management (Koin):**
+  - Delegate instance creation of all collaborators (repositories, use cases, mappers, helpers) to Koin via required `private val` constructor parameters—never instantiate collaborators via default constructor values (e.g., avoid `= MyUseCase()` or `= MyMapper()`; `ioDispatcher: CoroutineDispatcher = Dispatchers.IO` is the only exception for testability).
+  - Use **`factory { ... }` / `factoryOf(...)`** by default for use cases, mappers, and helpers so instances are created on demand and garbage-collected when no longer needed to manage app memory.
+  - **Avoid `single { ... }`** unless explicitly instructed by the user or strictly necessary for shared stateful infrastructure (e.g., Room `MindTempusDataBase`, DAOs, `SharedPreferences`, or long-lived SDK/system clients).
 - **Material 3 Only:** All new and refactored UI must use `androidx.compose.material3.*` and `:design_system` tokens/components. Do not add new `androidx.compose.material.*` (Material 2) imports (except `androidx.compose.material.icons.*`).
 - **Date & Time Handling:** Use `java.time.ZonedDateTime` and explicit `java.time.ZoneId` for all entry timestamps, timeline grouping, reminders, and world clock calculations. Never use `java.util.Date` or implicit millisecond arithmetic for calendar grouping.
 - **Code Style & Naming:** Follow `detekt.yaml` (`FunctionNaming` pattern `^[a-zA-Z][a-zA-Z0-9]*` — no underscores in function names, including tests).

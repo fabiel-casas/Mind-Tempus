@@ -9,12 +9,14 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import virtus.synergy.journal.extensions.RowSentinelCodec
 import virtus.synergy.repository.model.note.InlineHtmlSanitizer
 import virtus.synergy.repository.model.note.InlineStyleSpan
 import virtus.synergy.repository.model.note.InlineTextStyle
 
 /**
- * Renders normalized [InlineStyleSpan] ranges onto plain text with [OffsetMapping.Identity],
+ * Renders normalized [InlineStyleSpan] ranges onto plain text with [OffsetMapping.Identity]
+ * (or [LeadingSentinelOffsetMapping] when [stripLeadingSentinel] hides an internal IME sentinel),
  * eliminating raw HTML tags and cursor offset drift during editing.
  *
  * Overlapping styles (including [InlineTextStyle.UNDERLINE] + [InlineTextStyle.STRIKETHROUGH])
@@ -22,26 +24,38 @@ import virtus.synergy.repository.model.note.InlineTextStyle
  */
 data class StyledSpanVisualTransformation(
     val spans: List<InlineStyleSpan>,
+    val stripLeadingSentinel: Boolean = false,
 ) : VisualTransformation {
 
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
-        if (raw.isEmpty() || spans.isEmpty()) {
+        val hasSentinel = stripLeadingSentinel && raw.startsWith(RowSentinelCodec.SENTINEL_CHAR)
+        val visible = if (hasSentinel) raw.substring(1) else raw
+        val offsetMapping: OffsetMapping = if (hasSentinel) {
+            LeadingSentinelOffsetMapping(
+                originalLength = raw.length,
+                transformedLength = visible.length,
+            )
+        } else {
+            OffsetMapping.Identity
+        }
+
+        if (visible.isEmpty() || spans.isEmpty()) {
             return TransformedText(
-                text = text,
-                offsetMapping = OffsetMapping.Identity,
+                text = AnnotatedString(visible),
+                offsetMapping = offsetMapping,
             )
         }
 
-        val normalized = InlineHtmlSanitizer.normalizeSpans(spans, raw.length)
+        val normalized = InlineHtmlSanitizer.normalizeSpans(spans, visible.length)
         if (normalized.isEmpty()) {
             return TransformedText(
-                text = text,
-                offsetMapping = OffsetMapping.Identity,
+                text = AnnotatedString(visible),
+                offsetMapping = offsetMapping,
             )
         }
 
-        val boundaries = sortedSetOf(0, raw.length)
+        val boundaries = sortedSetOf(0, visible.length)
         for (span in normalized) {
             boundaries.add(span.start)
             boundaries.add(span.end)
@@ -49,7 +63,7 @@ data class StyledSpanVisualTransformation(
         val points = boundaries.toList()
 
         val styled = buildAnnotatedString {
-            append(raw)
+            append(visible)
             for (i in 0 until points.lastIndex) {
                 val segStart = points[i]
                 val segEnd = points[i + 1]
@@ -68,7 +82,7 @@ data class StyledSpanVisualTransformation(
 
         return TransformedText(
             text = styled,
-            offsetMapping = OffsetMapping.Identity,
+            offsetMapping = offsetMapping,
         )
     }
 
@@ -94,4 +108,16 @@ data class StyledSpanVisualTransformation(
             textDecoration = textDecoration,
         )
     }
+}
+
+private class LeadingSentinelOffsetMapping(
+    private val originalLength: Int,
+    private val transformedLength: Int,
+) : OffsetMapping {
+
+    override fun originalToTransformed(offset: Int): Int =
+        (offset - 1).coerceIn(0, transformedLength)
+
+    override fun transformedToOriginal(offset: Int): Int =
+        if (originalLength <= 0) 0 else (offset + 1).coerceIn(1, originalLength)
 }

@@ -30,3 +30,4 @@ git-crypt-key
 /app/key.properties
 /key.properties
 /.agents/
+.idea/codeStyles/Project.xml

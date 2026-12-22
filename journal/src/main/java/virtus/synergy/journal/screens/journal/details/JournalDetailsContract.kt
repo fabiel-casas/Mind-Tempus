@@ -18,6 +18,7 @@ data class JournalDetailsState(
     val activeTypingStyles: Set<InlineTextStyle> = emptySet(),
     val activeHeadingLevel: Int? = null,
     val isHeadingPickerVisible: Boolean = false,
+    val focusRequestVersion: Long = 0L,
 ) : MviState
 
 sealed interface JournalDetailsIntent : MviIntent {
@@ -31,7 +32,9 @@ sealed interface JournalDetailsIntent : MviIntent {
         val cursorSelection: TextRange,
         val isFocused: Boolean = true,
     ) : JournalDetailsIntent
+    data class BackspaceAtStart(val paragraphId: String) : JournalDetailsIntent
     data class AddNewRow(val index: Int) : JournalDetailsIntent
+    data object FocusLastParagraph : JournalDetailsIntent
     data class ToolActionSelected(val tool: JournalParagraphToolsState) : JournalDetailsIntent
     data class HeadingLevelSelected(val level: Int?) : JournalDetailsIntent
     data object HeadingPickerDismissed : JournalDetailsIntent

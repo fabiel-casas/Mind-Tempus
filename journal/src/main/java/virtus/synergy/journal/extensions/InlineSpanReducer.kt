@@ -6,10 +6,35 @@ import virtus.synergy.repository.model.note.InlineTextStyle
 import virtus.synergy.repository.model.note.RichTextContent
 
 /**
+ * A sliced rich-text segment together with its original character range `[startOffsetInSource, endOffsetInSource]`
+ * in the source string prior to splitting.
+ */
+internal data class SplitSegment(
+    val content: RichTextContent,
+    val startOffsetInSource: Int,
+    val endOffsetInSource: Int,
+)
+
+/**
+ * Result of splitting a multi-line body paragraph around the line(s) covered by the current selection
+ * when applying a block-level type (e.g., Heading H1–H3).
+ */
+internal data class ExtractedLineSplit(
+    val before: RichTextContent?,
+    val targetLines: List<RichTextContent>,
+    val after: RichTextContent?,
+    val focusedTargetLineIndex: Int,
+    val selectionStartInFocusedLine: Int,
+    val selectionEndInFocusedLine: Int,
+)
+
+/**
  * Pure-Kotlin reducer for inline rich-text spans during editing.
  * Maintains normalized, non-overlapping, coalesced spans per [InlineTextStyle].
  */
 internal object InlineSpanReducer {
+
+    private val BLANK_LINE_SEPARATOR_REGEX = Regex("\n{2,}")
 
     fun resolveActiveStyles(
         spans: List<InlineStyleSpan>,
@@ -125,6 +150,55 @@ internal object InlineSpanReducer {
         return InlineHtmlSanitizer.normalizeSpans(updated, newText.length)
     }
 
+    fun sliceRichText(
+        plainText: String,
+        spans: List<InlineStyleSpan>,
+        start: Int,
+        end: Int,
+    ): RichTextContent {
+        val safeStart = start.coerceIn(0, plainText.length)
+        val safeEnd = end.coerceIn(safeStart, plainText.length)
+        val slicedText = plainText.substring(safeStart, safeEnd)
+        if (slicedText.isEmpty() || spans.isEmpty()) {
+            return RichTextContent(plainText = slicedText)
+        }
+        val normalized = InlineHtmlSanitizer.normalizeSpans(spans, plainText.length)
+        val slicedSpans = normalized.mapNotNull { span ->
+            val clippedStart = maxOf(span.start, safeStart)
+            val clippedEnd = minOf(span.end, safeEnd)
+            if (clippedStart < clippedEnd) {
+                InlineStyleSpan(
+                    start = clippedStart - safeStart,
+                    end = clippedEnd - safeStart,
+                    style = span.style,
+                )
+            } else {
+                null
+            }
+        }
+        return RichTextContent(
+            plainText = slicedText,
+            spans = InlineHtmlSanitizer.normalizeSpans(slicedSpans, slicedText.length),
+        )
+    }
+
+    fun mergeRichText(
+        firstText: String,
+        firstSpans: List<InlineStyleSpan>,
+        secondText: String,
+        secondSpans: List<InlineStyleSpan>,
+    ): RichTextContent {
+        val mergedText = firstText + secondText
+        val joinOffset = firstText.length
+        val shiftedSecond = secondSpans.map { span ->
+            span.copy(start = span.start + joinOffset, end = span.end + joinOffset)
+        }
+        return RichTextContent(
+            plainText = mergedText,
+            spans = InlineHtmlSanitizer.normalizeSpans(firstSpans + shiftedSecond, mergedText.length),
+        )
+    }
+
     fun splitParagraphAtNewlines(
         plainText: String,
         spans: List<InlineStyleSpan>,
@@ -135,31 +209,182 @@ internal object InlineSpanReducer {
         var offset = 0
 
         for (line in lines) {
-            val lineStart = offset
-            val lineEnd = lineStart + line.length
-            val lineSpans = normalized.mapNotNull { span ->
-                val clippedStart = maxOf(span.start, lineStart)
-                val clippedEnd = minOf(span.end, lineEnd)
-                if (clippedStart < clippedEnd) {
-                    InlineStyleSpan(
-                        start = clippedStart - lineStart,
-                        end = clippedEnd - lineStart,
-                        style = span.style,
-                    )
-                } else {
-                    null
-                }
-            }
-            result.add(
-                RichTextContent(
-                    plainText = line,
-                    spans = InlineHtmlSanitizer.normalizeSpans(lineSpans, line.length),
-                )
-            )
+            val lineEnd = offset + line.length
+            result.add(sliceRichText(plainText, normalized, offset, lineEnd))
             offset = lineEnd + 1
         }
 
         return result
+    }
+
+    /**
+     * Splits a heading at its first `\n` into the heading segment (index `0`) followed by one or more
+     * body paragraph segments split on blank lines (`\n\n+`).
+     */
+    fun splitHeadingAtNewline(
+        plainText: String,
+        spans: List<InlineStyleSpan>,
+    ): List<SplitSegment> {
+        val firstNewline = plainText.indexOf('\n')
+        if (firstNewline == -1) {
+            return listOf(
+                SplitSegment(
+                    content = sliceRichText(plainText, spans, 0, plainText.length),
+                    startOffsetInSource = 0,
+                    endOffsetInSource = plainText.length,
+                )
+            )
+        }
+
+        val normalized = InlineHtmlSanitizer.normalizeSpans(spans, plainText.length)
+        val segments = mutableListOf(
+            SplitSegment(
+                content = sliceRichText(plainText, normalized, 0, firstNewline),
+                startOffsetInSource = 0,
+                endOffsetInSource = firstNewline,
+            )
+        )
+        val bodyOffset = firstNewline + 1
+        val bodyText = plainText.substring(bodyOffset)
+        val bodySpans = sliceRichText(plainText, normalized, bodyOffset, plainText.length).spans
+        val bodySegments = splitParagraphAtBlankLines(bodyText, bodySpans).map { segment ->
+            segment.copy(
+                startOffsetInSource = segment.startOffsetInSource + bodyOffset,
+                endOffsetInSource = segment.endOffsetInSource + bodyOffset,
+            )
+        }
+        segments.addAll(bodySegments)
+        return segments
+    }
+
+    /**
+     * Splits a body paragraph on blank-line separators (`\n\n+`), preserving single `\n` soft line breaks
+     * inside each resulting paragraph segment.
+     */
+    fun splitParagraphAtBlankLines(
+        plainText: String,
+        spans: List<InlineStyleSpan>,
+    ): List<SplitSegment> {
+        val normalized = InlineHtmlSanitizer.normalizeSpans(spans, plainText.length)
+        val matches = BLANK_LINE_SEPARATOR_REGEX.findAll(plainText).toList()
+        if (matches.isEmpty()) {
+            return listOf(
+                SplitSegment(
+                    content = RichTextContent(plainText = plainText, spans = normalized),
+                    startOffsetInSource = 0,
+                    endOffsetInSource = plainText.length,
+                )
+            )
+        }
+
+        val segments = ArrayList<SplitSegment>(matches.size + 1)
+        var cursor = 0
+        for (match in matches) {
+            val segStart = cursor
+            val segEnd = match.range.first
+            segments.add(
+                SplitSegment(
+                    content = sliceRichText(plainText, normalized, segStart, segEnd),
+                    startOffsetInSource = segStart,
+                    endOffsetInSource = segEnd,
+                )
+            )
+            cursor = match.range.last + 1
+        }
+        segments.add(
+            SplitSegment(
+                content = sliceRichText(plainText, normalized, cursor, plainText.length),
+                startOffsetInSource = cursor,
+                endOffsetInSource = plainText.length,
+            )
+        )
+        return segments
+    }
+
+    /**
+     * Maps a cursor offset in the pre-split source text to `(segmentIndex, offsetInSegment)`.
+     * If the cursor falls inside a consumed separator gap, snaps to offset `0` of the following segment.
+     */
+    fun resolveCursorInSegments(
+        segments: List<SplitSegment>,
+        cursorOffset: Int,
+    ): Pair<Int, Int> {
+        if (segments.isEmpty()) return 0 to 0
+
+        for (index in segments.indices) {
+            val segment = segments[index]
+            if (cursorOffset < segment.startOffsetInSource) {
+                return index to 0
+            }
+            if (cursorOffset in segment.startOffsetInSource..segment.endOffsetInSource) {
+                return index to (cursorOffset - segment.startOffsetInSource)
+            }
+        }
+        val last = segments.last()
+        return segments.lastIndex to last.content.plainText.length
+    }
+
+    /**
+     * Extracts the line(s) covered by `[selectionStart, selectionEnd]` from a multi-line body paragraph
+     * so applying a block-level type (e.g., Heading) promotes only the active line(s) to new row(s)
+     * while leaving surrounding lines intact as separate body paragraphs.
+     */
+    fun extractLineRangeAtSelection(
+        plainText: String,
+        spans: List<InlineStyleSpan>,
+        selectionStart: Int,
+        selectionEnd: Int,
+    ): ExtractedLineSplit {
+        val normalized = InlineHtmlSanitizer.normalizeSpans(spans, plainText.length)
+        val selMin = minOf(selectionStart, selectionEnd).coerceIn(0, plainText.length)
+        val selMax = maxOf(selectionStart, selectionEnd).coerceIn(0, plainText.length)
+
+        val lineStart = if (selMin == 0) {
+            0
+        } else {
+            val prevNewline = plainText.lastIndexOf('\n', startIndex = selMin - 1)
+            if (prevNewline == -1) 0 else prevNewline + 1
+        }
+        val lineEnd = plainText.indexOf('\n', startIndex = selMax).let { nextNewline ->
+            if (nextNewline == -1) plainText.length else nextNewline
+        }
+
+        val before = if (lineStart > 0) {
+            sliceRichText(plainText, normalized, 0, lineStart - 1)
+        } else {
+            null
+        }
+        val targetSlice = sliceRichText(plainText, normalized, lineStart, lineEnd)
+        val after = if (lineEnd < plainText.length) {
+            sliceRichText(plainText, normalized, lineEnd + 1, plainText.length)
+        } else {
+            null
+        }
+
+        val targetLines = splitParagraphAtNewlines(targetSlice.plainText, targetSlice.spans)
+        val relativeSelStart = selMin - lineStart
+        val relativeSelEnd = selMax - lineStart
+
+        return if (targetLines.size <= 1) {
+            ExtractedLineSplit(
+                before = before,
+                targetLines = targetLines,
+                after = after,
+                focusedTargetLineIndex = 0,
+                selectionStartInFocusedLine = relativeSelStart.coerceIn(0, targetSlice.plainText.length),
+                selectionEndInFocusedLine = relativeSelEnd.coerceIn(0, targetSlice.plainText.length),
+            )
+        } else {
+            val lastLineLength = targetLines.last().plainText.length
+            ExtractedLineSplit(
+                before = before,
+                targetLines = targetLines,
+                after = after,
+                focusedTargetLineIndex = targetLines.lastIndex,
+                selectionStartInFocusedLine = lastLineLength,
+                selectionEndInFocusedLine = lastLineLength,
+            )
+        }
     }
 
     private fun isStyleFullyActiveInRange(

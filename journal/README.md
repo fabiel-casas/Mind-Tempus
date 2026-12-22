@@ -5,14 +5,24 @@ The `:journal` module is focused strictly on **creating and editing a journal en
 
 ## Responsibilities
 - **Emotion Selection (`screens/journal/selector/`):** `EmotionsSelectorScreen`, `EmotionsSelectorViewModel`, and `EmotionsSelectorContract` (MVI) — reads clusters from `EmotionCatalog` and creates a new entry via `JournalRepository`.
-- **Entry Text Editor (`screens/journal/details/`):** `JournalEntryScreen`, `JournalDetailsViewModel`, and `JournalDetailsContract` (MVI) — loads/creates an entry by ID, manages paragraph editing & rich text formatting, and saves notes via `JournalRepository`.
-- **Rich Text Input Helpers (`ui/`, `extensions/`):** `PageRowInput`, `TextEditorTools`, `StyledSpanVisualTransformation`, and `InlineSpanReducer` (converting losslessly to/from `:repository`'s `JournalNoteDocument` via `InlineHtmlSanitizer` and `JournalNoteCodec`).
-- **DI Registration:** Exposes `journalModule` for Koin.
+- **Entry Text Editor (`screens/journal/details/`):** `JournalEntryScreen`, `JournalDetailsContract`, and thin MVI orchestrator `JournalDetailsViewModel` — routes intents to single-responsibility use cases and emits one-shot effects (`NavigateBack`).
+- **Domain Mappers (`domain/mapper/`):**
+  - `JournalNoteDocumentMapper` — maps losslessly between `:repository`'s canonical `JournalNoteDocument` (`schemaVersion = 1`) and editable `Paragraph` rows + anchored non-text multimodal blocks (`PreservedNonTextBlock`).
+  - `JournalToolsStateMapper` — projects active heading level and inline styles onto toolbar toggle states.
+- **Editor Use Cases (`domain/usecase/`):**
+  - `LoadJournalEntryUseCase` & `SaveJournalEntryUseCase` — persistence boundary with `JournalRepository`.
+  - `EditParagraphTextUseCase` — cursor tracking, inline span edits, single-Enter Heading split, double-Enter Paragraph split, and multi-line paste.
+  - `MergeParagraphOnBackspaceUseCase` — cross-row Backspace deletion/merging at offset `0`.
+  - `ApplyHeadingLevelUseCase` — H1/H2/H3/Body switching with active-line splitting on multi-line paragraphs.
+  - `ToggleInlineStyleUseCase` — collapsed typing-mode and range inline formatting (`Bold`, `Italic`, `Underline`, `Strikethrough`).
+  - `FocusParagraphUseCase` — row focus switching, empty-canvas trailing focus, and row insertion.
+- **Rich Text Input Helpers (`ui/`, `extensions/`):** `PageRowInput` (`BasicTextField` with `ImeAction.Default`), `TextEditorTools`, `StyledSpanVisualTransformation`, `InlineSpanReducer`, and `RowSentinelCodec`.
+- **DI Registration:** Exposes `journalModule` registering mappers, use cases, and ViewModels for Koin.
 
-## Architecture (MVI)
-Follows pure-Kotlin Coroutines MVI (`MviViewModel` from `:core`):
+## Architecture (MVI + Single-Responsibility Use Cases)
+Follows pure-Kotlin Coroutines MVI (`MviViewModel` from `:core`) with single-responsibility mappers and use cases:
 - UI dispatches `EmotionsSelectorIntent` / `JournalDetailsIntent` via `viewModel::onIntent`.
-- ViewModels reduce immutable `StateFlow` state and emit one-shot navigation effects (`NavigateBack`, `NavigateToJournal`).
+- `JournalDetailsViewModel` delegates business/document logic to `domain/usecase/*` and `domain/mapper/*`, reduces immutable `StateFlow` state, and emits one-shot navigation effects (`NavigateBack`, `NavigateToJournal`).
 
 ## Dependencies
 - Internal: `:core`, `:repository`, `:design_system`, `:analytics`.
