@@ -110,7 +110,8 @@ Every feature screen is split into three clean pieces:
 2. **`<Feature>ViewModel.kt`** — Extends `MviViewModel<State, Intent, Effect>`, receives repositories via constructor injection (plus `ioDispatcher: CoroutineDispatcher = Dispatchers.IO` for deterministic tests), and handles all intents inside `onIntent(intent)`.
 3. **`<Feature>Screen.kt`**:
    - **Stateful Route (`<Feature>Screen`):** Obtains `koinViewModel()`, collects `state` with `collectAsStateWithLifecycle()`, handles `effects` inside `LaunchedEffect(viewModel)`, and passes `state` + `viewModel::onIntent` down.
-   - **Stateless UI (`<Feature>Content`):** Takes **only** `(state: <Feature>State, onIntent: (<Feature>Intent) -> Unit)` — zero ViewModel, Koin, or repository imports. Easy to preview and test!
+   - **Stateless UI (`<Feature>Content`):** Takes **only** `(state: <Feature>State, onIntent: (<Feature>Intent) -> Unit)` — zero ViewModel, Koin, or repository imports. Keeps logic to a strict minimum (animations, show/hide transitions, and Compose theme/resource resolution); all view types, correlated sub-options, selection states, and interaction reactions are prepared in the ViewModel/Delegate/Mapper layer.
+4. **ViewModel Delegates (for Rich Sub-Components):** When a screen hosts a cohesive interactive area (e.g., the journal editor toolbar), extract its UI-ready state preparation and intent routing into a Koin `factory`-injected delegate (`EditorToolbarDelegate`) so the primary ViewModel remains lean and every UI decision stays unit-testable.
 
 ---
 
@@ -161,3 +162,15 @@ Every feature screen is split into three clean pieces:
 - **Context:** Organizing feature modules by horizontal technical layers (`domain/usecase/`, `domain/mapper/`, `ui/`, `extensions/`, `screens/`) scatters a single user capability across 4–5 directories, increasing cognitive load and context-switching for both engineers and AI coding agents as new capabilities (voice notes, bullet lists, emotional summaries, world clock) are added.
 - **Decision:** Organize code inside feature modules (`:journal`, and organically inside `:timeline` and `:settings` as new capabilities are added) by **vertical slices / capabilities** rather than module-wide horizontal layer folders. Each slice co-locates its MVI contract, thin ViewModel, Compose UI, single-responsibility use cases, stateless mappers, helpers, slice-level Koin module (composed via `includes(...)` into the feature's module and loaded at the application level), and mirrored unit tests. Preserve `:repository` (`ADR-004`, `ADR-005`), `:design_system`, `:core`, and `:analytics` as shared foundation modules.
 - **Consequences:** High locality of behavior (one directory per capability), cleaner AI-assisted development, preserved SRP and Koin `factory`-first DI, and frictionless addition of new roadmap slices (`editor/bulletlist`, `editor/voicenote`, `timeline/summary`, `settings/worldclock`) without polluting unrelated features.
+
+### ADR-007: `UiText` String Resource Wrapper in `:design_system`
+- **Date:** 2026-12-24
+- **Status:** Accepted
+- **Context:** Keeping Compose UI declarative and unit-testable requires preparing labels, formatted strings, pluralized counts, and accessibility descriptions in the ViewModel/Mapper layer without injecting Android `Context` into ViewModels or leaking string formatting/concatenation logic into Composables. Meanwhile, `:core` must remain Compose-free, and `:design_system` already owns MindTempus's localized string resources and Compose setup.
+- **Decision:** Co-locate the sealed `UiText` wrapper and its resolvers in a dedicated `text/` slice inside `:design_system` (`virtus.synergy.design_system.text`: `UiText.kt` + `UiTextCompose.kt`), supporting four value-equality-safe variants:
+  - `UiText.Dynamic(value)` — raw runtime strings (user text, emoji, pre-formatted values).
+  - `UiText.Resource(resId, args)` — `@StringRes` with optional format arguments (recursively resolving nested `UiText` arguments).
+  - `UiText.Plural(resId, quantity, args)` — `@PluralsRes` with quantity and optional format arguments (recursively resolving nested `UiText` arguments).
+  - `UiText.Combined(parts, separator)` — ordered concatenation of multiple `UiText` parts with an optional separator.
+  Expose `@Composable fun UiText.asString()` (backed by `stringResource` / `pluralStringResource`) alongside `UiText.asString(context)` / `UiText.asString(resources)` for non-Compose Android layers (notifications, Glance widgets).
+- **Consequences:** `:core` stays clean and Compose-free; all `UiText` types, resolvers, and string resources live together in one discoverable `:design_system` slice (`design_system/.../text/`); ViewModels and mappers stay 100% `Context`-free and unit-testable with structural `assertEquals`; Composables resolve prepared text in a single `.asString()` call.

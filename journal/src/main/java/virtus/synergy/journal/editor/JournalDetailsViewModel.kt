@@ -9,25 +9,24 @@ import virtus.synergy.core.resultCatching
 import virtus.synergy.journal.editor.editing.EditParagraphTextUseCase
 import virtus.synergy.journal.editor.editing.FocusParagraphUseCase
 import virtus.synergy.journal.editor.editing.MergeParagraphOnBackspaceUseCase
-import virtus.synergy.journal.editor.formatting.ApplyHeadingLevelUseCase
-import virtus.synergy.journal.editor.formatting.ToggleInlineStyleUseCase
 import virtus.synergy.journal.editor.persistence.EditorMutationResult
 import virtus.synergy.journal.editor.persistence.LoadJournalEntryUseCase
 import virtus.synergy.journal.editor.persistence.PreservedNonTextBlock
 import virtus.synergy.journal.editor.persistence.SaveJournalEntryUseCase
-import virtus.synergy.repository.model.note.InlineTextStyle
+import virtus.synergy.journal.editor.toolbar.EditorToolbarDelegate
 
 class JournalDetailsViewModel(
     private val loadJournalEntry: LoadJournalEntryUseCase,
     private val saveJournalEntry: SaveJournalEntryUseCase,
     private val editParagraphText: EditParagraphTextUseCase,
     private val mergeParagraphOnBackspace: MergeParagraphOnBackspaceUseCase,
-    private val applyHeadingLevel: ApplyHeadingLevelUseCase,
-    private val toggleInlineStyle: ToggleInlineStyleUseCase,
     private val focusParagraph: FocusParagraphUseCase,
+    private val toolbarDelegate: EditorToolbarDelegate,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : MviViewModel<JournalDetailsState, JournalDetailsIntent, JournalDetailsEffect>(
-    initialState = JournalDetailsState()
+    initialState = JournalDetailsState(
+        toolbar = toolbarDelegate.initialState(),
+    )
 ) {
 
     private var journalId: String = ""
@@ -36,7 +35,7 @@ class JournalDetailsViewModel(
     override fun onIntent(intent: JournalDetailsIntent) {
         when (intent) {
             is JournalDetailsIntent.LoadJournal -> loadJournal(intent.journalId)
-            is JournalDetailsIntent.ParagraphTextChanged -> applyMutation {
+            is JournalDetailsIntent.ParagraphTextChanged -> applyEditorMutation {
                 editParagraphText(
                     state = currentState,
                     preservedBlocks = preservedNonTextBlocks,
@@ -44,7 +43,7 @@ class JournalDetailsViewModel(
                     textField = intent.textField,
                 )
             }
-            is JournalDetailsIntent.ParagraphFocusChanged -> updateState {
+            is JournalDetailsIntent.ParagraphFocusChanged -> applyEditorStateChange {
                 focusParagraph.focusParagraph(
                     state = this,
                     targetParagraph = intent.paragraph,
@@ -52,35 +51,30 @@ class JournalDetailsViewModel(
                     isFocused = intent.isFocused,
                 )
             }
-            is JournalDetailsIntent.BackspaceAtStart -> applyMutation {
+            is JournalDetailsIntent.BackspaceAtStart -> applyEditorMutation {
                 mergeParagraphOnBackspace(
                     state = currentState,
                     preservedBlocks = preservedNonTextBlocks,
                     paragraphId = intent.paragraphId,
                 )
             }
-            is JournalDetailsIntent.AddNewRow -> updateState {
+            is JournalDetailsIntent.AddNewRow -> applyEditorStateChange {
                 focusParagraph.addNewRow(
                     state = this,
                     afterIndex = intent.index,
                 )
             }
-            JournalDetailsIntent.FocusLastParagraph -> updateState {
+            JournalDetailsIntent.FocusLastParagraph -> applyEditorStateChange {
                 focusParagraph.focusLastParagraph(state = this)
             }
-            is JournalDetailsIntent.ToolActionSelected -> onToolActionSelected(intent.tool)
-            is JournalDetailsIntent.HeadingLevelSelected -> applyMutation {
-                applyHeadingLevel(
+            is JournalDetailsIntent.Toolbar -> {
+                val result = toolbarDelegate.onIntent(
+                    intent = intent.intent,
                     state = currentState,
                     preservedBlocks = preservedNonTextBlocks,
-                    level = intent.level,
                 )
-            }
-            JournalDetailsIntent.HeadingPickerDismissed -> updateState {
-                copy(
-                    isHeadingPickerVisible = false,
-                    focusRequestVersion = focusRequestVersion + 1,
-                )
+                preservedNonTextBlocks = result.preservedBlocks
+                updateState { result.state }
             }
             JournalDetailsIntent.SaveClicked -> saveJournalNotes()
             JournalDetailsIntent.BackClicked -> emitEffect(JournalDetailsEffect.NavigateBack)
@@ -97,7 +91,7 @@ class JournalDetailsViewModel(
             }.onSuccess { loaded ->
                 this@JournalDetailsViewModel.journalId = loaded.journalId
                 preservedNonTextBlocks = loaded.preservedBlocks
-                updateState { loaded.state }
+                updateState { toolbarDelegate.syncWithEditor(loaded.state) }
             }
         }
     }
@@ -119,31 +113,21 @@ class JournalDetailsViewModel(
         }
     }
 
-    private fun onToolActionSelected(toolState: JournalParagraphToolsState) {
-        if (currentState.journalInfo.paragraph.none { it.isFocused }) return
-
-        when (toolState.type) {
-            JournalParagraphTools.Title -> updateState {
-                copy(isHeadingPickerVisible = !isHeadingPickerVisible)
-            }
-            JournalParagraphTools.Bold -> updateState {
-                toggleInlineStyle(state = this, style = InlineTextStyle.BOLD)
-            }
-            JournalParagraphTools.Italic -> updateState {
-                toggleInlineStyle(state = this, style = InlineTextStyle.ITALIC)
-            }
-            JournalParagraphTools.Underline -> updateState {
-                toggleInlineStyle(state = this, style = InlineTextStyle.UNDERLINE)
-            }
-            JournalParagraphTools.StrikeThrough -> updateState {
-                toggleInlineStyle(state = this, style = InlineTextStyle.STRIKETHROUGH)
-            }
+    private inline fun applyEditorMutation(mutation: () -> EditorMutationResult) {
+        val previous = currentState
+        val result = mutation()
+        preservedNonTextBlocks = result.preservedBlocks
+        if (result.state != previous) {
+            updateState { toolbarDelegate.syncWithEditor(result.state) }
         }
     }
 
-    private inline fun applyMutation(mutation: () -> EditorMutationResult) {
-        val result = mutation()
-        preservedNonTextBlocks = result.preservedBlocks
-        updateState { result.state }
+    private inline fun applyEditorStateChange(
+        crossinline transform: JournalDetailsState.() -> JournalDetailsState,
+    ) {
+        updateState {
+            val next = transform()
+            if (next == this) this else toolbarDelegate.syncWithEditor(next)
+        }
     }
 }

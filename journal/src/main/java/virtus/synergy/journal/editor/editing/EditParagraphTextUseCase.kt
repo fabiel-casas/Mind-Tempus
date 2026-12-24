@@ -5,7 +5,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import virtus.synergy.journal.editor.JournalDetailsState
 import virtus.synergy.journal.editor.Paragraph
 import virtus.synergy.journal.editor.formatting.InlineSpanReducer
-import virtus.synergy.journal.editor.formatting.JournalToolsStateMapper
 import virtus.synergy.journal.editor.formatting.SplitSegment
 import virtus.synergy.journal.editor.persistence.EditorMutationResult
 import virtus.synergy.journal.editor.persistence.JournalNoteDocumentMapper
@@ -21,7 +20,6 @@ import virtus.synergy.journal.editor.persistence.PreservedNonTextBlock
  */
 class EditParagraphTextUseCase(
     private val documentMapper: JournalNoteDocumentMapper,
-    private val toolsStateMapper: JournalToolsStateMapper,
 ) {
 
     operator fun invoke(
@@ -117,13 +115,6 @@ class EditParagraphTextUseCase(
                 }
             ),
             activeTypingStyles = nextTypingStyles,
-            activeHeadingLevel = currentParagraph.headingLevel,
-            isHeadingPickerVisible = false,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = currentParagraph.headingLevel,
-                activeStyles = nextTypingStyles,
-            ),
         )
         return EditorMutationResult(nextState, preservedBlocks)
     }
@@ -157,13 +148,6 @@ class EditParagraphTextUseCase(
                 }
             ),
             activeTypingStyles = activeStyles,
-            activeHeadingLevel = currentParagraph.headingLevel,
-            isHeadingPickerVisible = false,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = currentParagraph.headingLevel,
-                activeStyles = activeStyles,
-            ),
         )
         return EditorMutationResult(nextState, preservedBlocks)
     }
@@ -242,14 +226,7 @@ class EditParagraphTextUseCase(
         val nextState = state.copy(
             journalInfo = state.journalInfo.copy(paragraph = newParagraphs),
             activeTypingStyles = nextActiveStyles,
-            activeHeadingLevel = focusedParagraph.headingLevel,
-            isHeadingPickerVisible = false,
             focusRequestVersion = state.focusRequestVersion + 1,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = focusedParagraph.headingLevel,
-                activeStyles = nextActiveStyles,
-            ),
         )
         return EditorMutationResult(nextState, updatedPreserved)
     }

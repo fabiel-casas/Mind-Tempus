@@ -1,23 +1,20 @@
 package virtus.synergy.journal.editor
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import virtus.synergy.core.mvi.MviEffect
 import virtus.synergy.core.mvi.MviIntent
 import virtus.synergy.core.mvi.MviState
-import virtus.synergy.design_system.R
+import virtus.synergy.journal.editor.toolbar.EditorToolbarIntent
+import virtus.synergy.journal.editor.toolbar.EditorToolbarState
 import virtus.synergy.repository.model.note.InlineStyleSpan
 import virtus.synergy.repository.model.note.InlineTextStyle
 import java.util.UUID
 
 data class JournalDetailsState(
     val journalInfo: JournalInfo = JournalInfo(),
-    val paragraphTools: List<JournalParagraphToolsState> = journalTools,
+    val toolbar: EditorToolbarState = EditorToolbarState(),
     val activeTypingStyles: Set<InlineTextStyle> = emptySet(),
-    val activeHeadingLevel: Int? = null,
-    val isHeadingPickerVisible: Boolean = false,
     val focusRequestVersion: Long = 0L,
 ) : MviState
 
@@ -35,9 +32,7 @@ sealed interface JournalDetailsIntent : MviIntent {
     data class BackspaceAtStart(val paragraphId: String) : JournalDetailsIntent
     data class AddNewRow(val index: Int) : JournalDetailsIntent
     data object FocusLastParagraph : JournalDetailsIntent
-    data class ToolActionSelected(val tool: JournalParagraphToolsState) : JournalDetailsIntent
-    data class HeadingLevelSelected(val level: Int?) : JournalDetailsIntent
-    data object HeadingPickerDismissed : JournalDetailsIntent
+    data class Toolbar(val intent: EditorToolbarIntent) : JournalDetailsIntent
     data object SaveClicked : JournalDetailsIntent
     data object BackClicked : JournalDetailsIntent
 }
@@ -76,47 +71,3 @@ fun Paragraph.newTextFieldValue(textRange: TextRange?): TextFieldValue {
         selection = safeSelection,
     )
 }
-
-sealed class JournalParagraphTools(
-    @param:DrawableRes val icon: Int,
-    @param:StringRes val title: Int,
-) {
-    data object Title : JournalParagraphTools(
-        icon = R.drawable.ic_text_formatting_title,
-        title = R.string.tools_text_formating_title,
-    )
-
-    data object Bold : JournalParagraphTools(
-        icon = R.drawable.ic_text_formatting_bold,
-        title = R.string.tools_text_formating_bold,
-    )
-
-    data object Italic : JournalParagraphTools(
-        icon = R.drawable.ic_text_formatting_italic,
-        title = R.string.tools_text_formating_italic,
-    )
-
-    data object Underline : JournalParagraphTools(
-        icon = R.drawable.ic_text_formatting_underline,
-        title = R.string.tools_text_formating_underline,
-    )
-
-    data object StrikeThrough : JournalParagraphTools(
-        icon = R.drawable.ic_text_formatting_strikethrough,
-        title = R.string.tools_text_formating_strikethrough,
-    )
-}
-
-data class JournalParagraphToolsState(
-    val type: JournalParagraphTools,
-    val isSelected: Boolean = false,
-    val isVisible: Boolean = true,
-)
-
-val journalTools = listOf(
-    JournalParagraphToolsState(JournalParagraphTools.Title),
-    JournalParagraphToolsState(JournalParagraphTools.Bold),
-    JournalParagraphToolsState(JournalParagraphTools.Italic),
-    JournalParagraphToolsState(JournalParagraphTools.Underline),
-    JournalParagraphToolsState(JournalParagraphTools.StrikeThrough),
-)

@@ -5,15 +5,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import virtus.synergy.journal.editor.JournalDetailsState
 import virtus.synergy.journal.editor.Paragraph
 import virtus.synergy.journal.editor.formatting.InlineSpanReducer
-import virtus.synergy.journal.editor.formatting.JournalToolsStateMapper
 
 /**
  * Coordinates focus transitions across editable journal rows (focusing a specific row, focusing
  * the trailing row when tapping blank canvas space, and inserting a new blank row).
  */
-class FocusParagraphUseCase(
-    private val toolsStateMapper: JournalToolsStateMapper,
-) {
+class FocusParagraphUseCase {
 
     fun focusParagraph(
         state: JournalDetailsState,
@@ -51,13 +48,6 @@ class FocusParagraphUseCase(
                 }
             ),
             activeTypingStyles = activeStyles,
-            activeHeadingLevel = currentParagraph.headingLevel,
-            isHeadingPickerVisible = false,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = currentParagraph.headingLevel,
-                activeStyles = activeStyles,
-            ),
         )
     }
 
@@ -87,14 +77,7 @@ class FocusParagraphUseCase(
                 }
             ),
             activeTypingStyles = activeStyles,
-            activeHeadingLevel = last.headingLevel,
-            isHeadingPickerVisible = false,
             focusRequestVersion = state.focusRequestVersion + 1,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = last.headingLevel,
-                activeStyles = activeStyles,
-            ),
         )
     }
 
@@ -121,14 +104,7 @@ class FocusParagraphUseCase(
         return state.copy(
             journalInfo = state.journalInfo.copy(paragraph = newParagraphs),
             activeTypingStyles = emptySet(),
-            activeHeadingLevel = null,
-            isHeadingPickerVisible = false,
             focusRequestVersion = state.focusRequestVersion + 1,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = null,
-                activeStyles = emptySet(),
-            ),
         )
     }
 }

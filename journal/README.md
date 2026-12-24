@@ -24,12 +24,15 @@ virtus.synergy.journal/
 │   │   ├── FocusParagraphUseCase.kt
 │   │   ├── RowSentinelCodec.kt
 │   │   └── PageRowInput.kt
-│   └── formatting/               // Inline styles, H1-H3 headings, visual transformation & toolbar
-│       ├── ApplyHeadingLevelUseCase.kt
-│       ├── ToggleInlineStyleUseCase.kt
-│       ├── InlineSpanReducer.kt
-│       ├── JournalToolsStateMapper.kt
-│       ├── StyledSpanVisualTransformation.kt
+│   ├── formatting/               // Inline styles, H1-H3 headings & visual transformation
+│   │   ├── ApplyHeadingLevelUseCase.kt
+│   │   ├── ToggleInlineStyleUseCase.kt
+│   │   ├── InlineSpanReducer.kt
+│   │   └── StyledSpanVisualTransformation.kt
+│   └── toolbar/                  // UI-ready toolbar state, ViewModel delegate & declarative bar
+│       ├── EditorToolbarContract.kt
+│       ├── EditorToolbarStateMapper.kt
+│       ├── EditorToolbarDelegate.kt
 │       └── ToolsBottomBar.kt
 ├── selector/                     // Vertical Slice 2: Emotion Selector (until retired in MT-209)
 │   ├── SelectorModule.kt         // Slice Koin bindings
@@ -40,10 +43,10 @@ virtus.synergy.journal/
     └── MindLogScreen.kt
 ```
 
-## Architecture (MVI + Vertical Slices + Koin `factory`-First DI)
-- UI dispatches `JournalDetailsIntent` / `EmotionsSelectorIntent` via `viewModel::onIntent`.
-- ViewModels stay thin orchestrators delegating business logic and mapping to co-located single-responsibility use cases and mappers.
-- Every slice owns its own Koin module (`editorModule`, `selectorModule`) using `factory { ... }` for mappers and use cases (avoiding `single` for memory management) and composed via `includes(...)` in `journalModule`.
+## Architecture (MVI + Vertical Slices + ViewModel Delegates + Koin `factory`-First DI)
+- UI dispatches `JournalDetailsIntent` / `EmotionsSelectorIntent` via `viewModel::onIntent` and keeps Compose strictly declarative (animations, show/hide, and Compose theme/resource resolution only).
+- ViewModels stay thin orchestrators delegating business logic to co-located single-responsibility use cases, UI-ready mappers, and ViewModel delegates (such as `EditorToolbarDelegate` for bottom toolbar state, correlated menu options, and tool actions).
+- Every slice owns its own Koin module (`editorModule`, `selectorModule`) using `factory { ... }` for mappers, delegates, and use cases (avoiding `single` for memory management) and composed via `includes(...)` in `journalModule`.
 
 ## Dependencies
 - Internal: `:core`, `:repository`, `:design_system`, `:analytics`.

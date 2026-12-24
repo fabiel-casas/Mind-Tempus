@@ -1,20 +1,13 @@
 package virtus.synergy.journal.editor.persistence
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import virtus.synergy.journal.editor.JournalParagraphTools
-import virtus.synergy.journal.editor.formatting.JournalToolsStateMapper
-import virtus.synergy.journal.editor.journalTools
-import virtus.synergy.repository.model.note.InlineTextStyle
 import virtus.synergy.repository.model.note.JournalNoteDocument
 import virtus.synergy.repository.model.note.NoteBlock
 
 class JournalNoteDocumentMapperTest {
 
     private val documentMapper = JournalNoteDocumentMapper()
-    private val toolsStateMapper = JournalToolsStateMapper()
 
     @Test
     fun toEditorContentCreatesDefaultH1RowWhenDocumentHasNoTextBlocks() {
@@ -98,27 +91,5 @@ class JournalNoteDocumentMapperTest {
         assertEquals(1, reanchored.size)
         assertEquals("p-2", reanchored.first().afterTextBlockId)
         assertEquals(audio, reanchored.first().block)
-    }
-
-    @Test
-    fun toolsStateMapperHighlightsActiveHeadingAndInlineStylesAccurately() {
-        val mapped = toolsStateMapper.map(
-            tools = journalTools,
-            headingLevel = 2,
-            activeStyles = setOf(InlineTextStyle.BOLD, InlineTextStyle.UNDERLINE),
-        )
-
-        assertTrue(mapped.first { it.type == JournalParagraphTools.Title }.isSelected)
-        assertTrue(mapped.first { it.type == JournalParagraphTools.Bold }.isSelected)
-        assertFalse(mapped.first { it.type == JournalParagraphTools.Italic }.isSelected)
-        assertTrue(mapped.first { it.type == JournalParagraphTools.Underline }.isSelected)
-        assertFalse(mapped.first { it.type == JournalParagraphTools.StrikeThrough }.isSelected)
-
-        val bodyMapped = toolsStateMapper.map(
-            tools = journalTools,
-            headingLevel = null,
-            activeStyles = emptySet(),
-        )
-        assertTrue(bodyMapped.none { it.isSelected })
     }
 }

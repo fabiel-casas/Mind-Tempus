@@ -5,7 +5,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import virtus.synergy.journal.editor.JournalDetailsState
 import virtus.synergy.journal.editor.Paragraph
 import virtus.synergy.journal.editor.formatting.InlineSpanReducer
-import virtus.synergy.journal.editor.formatting.JournalToolsStateMapper
 import virtus.synergy.journal.editor.persistence.EditorMutationResult
 import virtus.synergy.journal.editor.persistence.JournalNoteDocumentMapper
 import virtus.synergy.journal.editor.persistence.PreservedNonTextBlock
@@ -21,7 +20,6 @@ import virtus.synergy.journal.editor.persistence.PreservedNonTextBlock
  */
 class MergeParagraphOnBackspaceUseCase(
     private val documentMapper: JournalNoteDocumentMapper,
-    private val toolsStateMapper: JournalToolsStateMapper,
 ) {
 
     operator fun invoke(
@@ -95,14 +93,7 @@ class MergeParagraphOnBackspaceUseCase(
         val nextState = state.copy(
             journalInfo = state.journalInfo.copy(paragraph = updatedList),
             activeTypingStyles = activeStyles,
-            activeHeadingLevel = merged.headingLevel,
-            isHeadingPickerVisible = false,
             focusRequestVersion = state.focusRequestVersion + 1,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = merged.headingLevel,
-                activeStyles = activeStyles,
-            ),
         )
         return EditorMutationResult(nextState, updatedPreserved)
     }
@@ -168,14 +159,7 @@ class MergeParagraphOnBackspaceUseCase(
         val nextState = state.copy(
             journalInfo = state.journalInfo.copy(paragraph = updatedList),
             activeTypingStyles = activeStyles,
-            activeHeadingLevel = updatedPrevious.headingLevel,
-            isHeadingPickerVisible = false,
             focusRequestVersion = state.focusRequestVersion + 1,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = updatedPrevious.headingLevel,
-                activeStyles = activeStyles,
-            ),
         )
         return EditorMutationResult(nextState, preservedBlocks)
     }

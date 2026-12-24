@@ -17,7 +17,6 @@ import virtus.synergy.repository.model.note.NoteBlock
  */
 class ApplyHeadingLevelUseCase(
     private val documentMapper: JournalNoteDocumentMapper,
-    private val toolsStateMapper: JournalToolsStateMapper,
 ) {
 
     operator fun invoke(
@@ -29,7 +28,7 @@ class ApplyHeadingLevelUseCase(
         val focusedIndex = paragraphs.indexOfFirst { it.isFocused }
         if (focusedIndex == -1) {
             return EditorMutationResult(
-                state = state.copy(isHeadingPickerVisible = false),
+                state = state,
                 preservedBlocks = preservedBlocks,
             )
         }
@@ -64,14 +63,7 @@ class ApplyHeadingLevelUseCase(
                     }
                 }
             ),
-            activeHeadingLevel = normalizedLevel,
-            isHeadingPickerVisible = false,
             focusRequestVersion = state.focusRequestVersion + 1,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = normalizedLevel,
-                activeStyles = state.activeTypingStyles,
-            ),
         )
         return EditorMutationResult(nextState, preservedBlocks)
     }
@@ -189,14 +181,7 @@ class ApplyHeadingLevelUseCase(
         val nextState = state.copy(
             journalInfo = state.journalInfo.copy(paragraph = updatedList),
             activeTypingStyles = nextActiveStyles,
-            activeHeadingLevel = headingLevel,
-            isHeadingPickerVisible = false,
             focusRequestVersion = state.focusRequestVersion + 1,
-            paragraphTools = toolsStateMapper.map(
-                tools = state.paragraphTools,
-                headingLevel = headingLevel,
-                activeStyles = nextActiveStyles,
-            ),
         )
         return EditorMutationResult(nextState, updatedPreserved)
     }

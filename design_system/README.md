@@ -9,6 +9,7 @@ The `:design_system` module is MindTempus's **feature-agnostic Material 3 UI lib
 - **Reusable Components (`components/`):**
   - `components/atoms/`: Opinionated Calm Wellness Material 3 primitives (`MTButton`, `MTIconButton`, `MTIconToggleButton`, `MTFloatingActionButton`, `MTExtendedFloatingActionButton`, `MTRadioButton`, `MTSwitch`, `MTCheckbox`, `MTAssistChip`, `MTFilterChip`, `MTSurface`, `MTCard`, `MTDivider`, `MTTextField`, `MTEmojiBadge`, `MTCircularProgressIndicator`, `MTLinearProgressIndicator`, `MTBadge`).
   - `components/molecules/` & `components/organisms/`: Higher-level stateless composables defined in [`docs/DESIGN_SYSTEM.md`](../docs/DESIGN_SYSTEM.md).
+- **Text Wrapper Slice (`text/`, `ADR-007`):** Self-contained `virtus.synergy.design_system.text` slice owning `UiText` (`Dynamic`, `Resource`, `Plural`, `Combined`, plus `asString(context)` / `asString(resources)`) and `@Composable fun UiText.asString()` (`UiTextCompose.kt`) so ViewModels prepare localized/formatted/pluralized text without `Context` and Composables resolve it cleanly.
 - **Shared Resources (`res/`):** Vector drawables, launcher assets, and localized strings (`values/strings.xml`, `values-es/strings.xml`).
 
 ## Boundaries

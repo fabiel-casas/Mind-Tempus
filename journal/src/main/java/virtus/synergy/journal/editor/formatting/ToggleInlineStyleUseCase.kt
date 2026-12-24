@@ -7,9 +7,7 @@ import virtus.synergy.repository.model.note.InlineTextStyle
  * Toggles an inline rich-text style (`Bold`, `Italic`, `Underline`, `Strikethrough`) on either
  * the active typing mode (when selection is collapsed) or the selected character range.
  */
-class ToggleInlineStyleUseCase(
-    private val toolsStateMapper: JournalToolsStateMapper,
-) {
+class ToggleInlineStyleUseCase {
 
     operator fun invoke(
         state: JournalDetailsState,
@@ -27,13 +25,7 @@ class ToggleInlineStyleUseCase(
             }
             state.copy(
                 activeTypingStyles = nextTypingStyles,
-                isHeadingPickerVisible = false,
                 focusRequestVersion = state.focusRequestVersion + 1,
-                paragraphTools = toolsStateMapper.map(
-                    tools = state.paragraphTools,
-                    headingLevel = focusedParagraph.headingLevel,
-                    activeStyles = nextTypingStyles,
-                ),
             )
         } else {
             val nextSpans = InlineSpanReducer.toggleStyleOnRange(
@@ -60,13 +52,7 @@ class ToggleInlineStyleUseCase(
                     }
                 ),
                 activeTypingStyles = nextActiveStyles,
-                isHeadingPickerVisible = false,
                 focusRequestVersion = state.focusRequestVersion + 1,
-                paragraphTools = toolsStateMapper.map(
-                    tools = state.paragraphTools,
-                    headingLevel = focusedParagraph.headingLevel,
-                    activeStyles = nextActiveStyles,
-                ),
             )
         }
     }

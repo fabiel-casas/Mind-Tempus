@@ -4,7 +4,6 @@ import virtus.synergy.core.toDayMonthYearTime
 import virtus.synergy.journal.editor.JournalDetailsState
 import virtus.synergy.journal.editor.JournalInfo
 import virtus.synergy.journal.editor.formatting.InlineSpanReducer
-import virtus.synergy.journal.editor.formatting.JournalToolsStateMapper
 import virtus.synergy.repository.JournalRepository
 
 data class LoadedJournalEntry(
@@ -20,7 +19,6 @@ data class LoadedJournalEntry(
 class LoadJournalEntryUseCase(
     private val journalRepository: JournalRepository,
     private val documentMapper: JournalNoteDocumentMapper,
-    private val toolsStateMapper: JournalToolsStateMapper,
 ) {
 
     suspend operator fun invoke(
@@ -48,14 +46,7 @@ class LoadJournalEntryUseCase(
                 emotionalIndex = entry.emotionalLevel,
             ),
             activeTypingStyles = initialActiveStyles,
-            activeHeadingLevel = first.headingLevel,
-            isHeadingPickerVisible = false,
             focusRequestVersion = 0L,
-            paragraphTools = toolsStateMapper.map(
-                tools = currentState.paragraphTools,
-                headingLevel = first.headingLevel,
-                activeStyles = initialActiveStyles,
-            ),
         )
 
         return LoadedJournalEntry(

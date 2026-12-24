@@ -6,21 +6,22 @@ import virtus.synergy.journal.editor.editing.EditParagraphTextUseCase
 import virtus.synergy.journal.editor.editing.FocusParagraphUseCase
 import virtus.synergy.journal.editor.editing.MergeParagraphOnBackspaceUseCase
 import virtus.synergy.journal.editor.formatting.ApplyHeadingLevelUseCase
-import virtus.synergy.journal.editor.formatting.JournalToolsStateMapper
 import virtus.synergy.journal.editor.formatting.ToggleInlineStyleUseCase
 import virtus.synergy.journal.editor.persistence.JournalNoteDocumentMapper
 import virtus.synergy.journal.editor.persistence.LoadJournalEntryUseCase
 import virtus.synergy.journal.editor.persistence.SaveJournalEntryUseCase
+import virtus.synergy.journal.editor.toolbar.EditorToolbarDelegate
+import virtus.synergy.journal.editor.toolbar.EditorToolbarDelegateImpl
+import virtus.synergy.journal.editor.toolbar.EditorToolbarStateMapper
 
 val editorModule = module {
     factory { JournalNoteDocumentMapper() }
-    factory { JournalToolsStateMapper() }
+    factory { EditorToolbarStateMapper() }
 
     factory {
         LoadJournalEntryUseCase(
             journalRepository = get(),
             documentMapper = get(),
-            toolsStateMapper = get(),
         )
     }
     factory {
@@ -32,29 +33,29 @@ val editorModule = module {
     factory {
         EditParagraphTextUseCase(
             documentMapper = get(),
-            toolsStateMapper = get(),
         )
     }
     factory {
         MergeParagraphOnBackspaceUseCase(
             documentMapper = get(),
-            toolsStateMapper = get(),
         )
     }
     factory {
         ApplyHeadingLevelUseCase(
             documentMapper = get(),
-            toolsStateMapper = get(),
         )
     }
     factory {
-        ToggleInlineStyleUseCase(
-            toolsStateMapper = get(),
-        )
+        ToggleInlineStyleUseCase()
     }
     factory {
-        FocusParagraphUseCase(
-            toolsStateMapper = get(),
+        FocusParagraphUseCase()
+    }
+    factory<EditorToolbarDelegate> {
+        EditorToolbarDelegateImpl(
+            toolbarStateMapper = get(),
+            applyHeadingLevel = get(),
+            toggleInlineStyle = get(),
         )
     }
 
@@ -64,9 +65,8 @@ val editorModule = module {
             saveJournalEntry = get(),
             editParagraphText = get(),
             mergeParagraphOnBackspace = get(),
-            applyHeadingLevel = get(),
-            toggleInlineStyle = get(),
             focusParagraph = get(),
+            toolbarDelegate = get(),
         )
     }
 }

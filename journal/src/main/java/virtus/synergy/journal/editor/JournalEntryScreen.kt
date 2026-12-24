@@ -45,7 +45,8 @@ import virtus.synergy.design_system.components.atoms.MTIconButton
 import virtus.synergy.design_system.preview.MTComponentPreview
 import virtus.synergy.design_system.theme.MindTempusTheme
 import virtus.synergy.journal.editor.editing.PageRowInput
-import virtus.synergy.journal.editor.formatting.TextEditorTools
+import virtus.synergy.journal.editor.toolbar.EditorToolbarStateMapper
+import virtus.synergy.journal.editor.toolbar.TextEditorTools
 
 @Composable
 fun JournalEntryScreen(
@@ -148,17 +149,9 @@ fun JournalEntryScreenContent(
                     modifier = Modifier
                         .navigationBarsPadding()
                         .imePadding(),
-                    journalToolsState = state.paragraphTools,
-                    activeHeadingLevel = state.activeHeadingLevel,
-                    isHeadingPickerVisible = state.isHeadingPickerVisible,
-                    onToolAction = { tool ->
-                        onIntent(JournalDetailsIntent.ToolActionSelected(tool))
-                    },
-                    onHeadingLevelSelected = { level ->
-                        onIntent(JournalDetailsIntent.HeadingLevelSelected(level))
-                    },
-                    onDismissHeadingPicker = {
-                        onIntent(JournalDetailsIntent.HeadingPickerDismissed)
+                    state = state.toolbar,
+                    onIntent = { toolbarIntent ->
+                        onIntent(JournalDetailsIntent.Toolbar(toolbarIntent))
                     },
                 )
             }
@@ -243,6 +236,10 @@ private fun JournalContentPreview() {
     MindTempusTheme {
         JournalEntryScreenContent(
             state = JournalDetailsState(
+                toolbar = EditorToolbarStateMapper().map(
+                    headingLevel = 1,
+                    activeStyles = emptySet(),
+                ),
                 journalInfo = JournalInfo(
                     title = "Title",
                     paragraph = listOf(

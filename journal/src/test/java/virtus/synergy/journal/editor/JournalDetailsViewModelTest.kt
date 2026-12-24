@@ -22,11 +22,16 @@ import virtus.synergy.journal.editor.editing.EditParagraphTextUseCase
 import virtus.synergy.journal.editor.editing.FocusParagraphUseCase
 import virtus.synergy.journal.editor.editing.MergeParagraphOnBackspaceUseCase
 import virtus.synergy.journal.editor.formatting.ApplyHeadingLevelUseCase
-import virtus.synergy.journal.editor.formatting.JournalToolsStateMapper
 import virtus.synergy.journal.editor.formatting.ToggleInlineStyleUseCase
 import virtus.synergy.journal.editor.persistence.JournalNoteDocumentMapper
 import virtus.synergy.journal.editor.persistence.LoadJournalEntryUseCase
 import virtus.synergy.journal.editor.persistence.SaveJournalEntryUseCase
+import virtus.synergy.journal.editor.toolbar.EditorMenuOptionId
+import virtus.synergy.journal.editor.toolbar.EditorToolId
+import virtus.synergy.journal.editor.toolbar.EditorToolItem
+import virtus.synergy.journal.editor.toolbar.EditorToolbarDelegateImpl
+import virtus.synergy.journal.editor.toolbar.EditorToolbarIntent
+import virtus.synergy.journal.editor.toolbar.EditorToolbarStateMapper
 import virtus.synergy.repository.JournalRepository
 import virtus.synergy.repository.codec.JournalNoteCodec
 import virtus.synergy.repository.model.JournalEntry
@@ -83,23 +88,53 @@ class JournalDetailsViewModelTest {
         repository: JournalRepository,
     ): JournalDetailsViewModel {
         val documentMapper = JournalNoteDocumentMapper()
-        val toolsStateMapper = JournalToolsStateMapper()
+        val toolbarDelegate = EditorToolbarDelegateImpl(
+            toolbarStateMapper = EditorToolbarStateMapper(),
+            applyHeadingLevel = ApplyHeadingLevelUseCase(documentMapper),
+            toggleInlineStyle = ToggleInlineStyleUseCase(),
+        )
         return JournalDetailsViewModel(
-            loadJournalEntry = LoadJournalEntryUseCase(repository, documentMapper, toolsStateMapper),
+            loadJournalEntry = LoadJournalEntryUseCase(repository, documentMapper),
             saveJournalEntry = SaveJournalEntryUseCase(repository, documentMapper),
-            editParagraphText = EditParagraphTextUseCase(documentMapper, toolsStateMapper),
-            mergeParagraphOnBackspace = MergeParagraphOnBackspaceUseCase(documentMapper, toolsStateMapper),
-            applyHeadingLevel = ApplyHeadingLevelUseCase(documentMapper, toolsStateMapper),
-            toggleInlineStyle = ToggleInlineStyleUseCase(toolsStateMapper),
-            focusParagraph = FocusParagraphUseCase(toolsStateMapper),
+            editParagraphText = EditParagraphTextUseCase(documentMapper),
+            mergeParagraphOnBackspace = MergeParagraphOnBackspaceUseCase(documentMapper),
+            focusParagraph = FocusParagraphUseCase(),
+            toolbarDelegate = toolbarDelegate,
             ioDispatcher = testDispatcher,
         )
     }
 
     private fun isToolSelected(
         viewModel: JournalDetailsViewModel,
-        tool: JournalParagraphTools,
-    ): Boolean = viewModel.state.value.paragraphTools.first { it.type == tool }.isSelected
+        tool: EditorToolId,
+    ): Boolean = viewModel.state.value.toolbar.isToolSelected(tool)
+
+    private fun clickTool(
+        viewModel: JournalDetailsViewModel,
+        tool: EditorToolId,
+    ) {
+        viewModel.onIntent(JournalDetailsIntent.Toolbar(EditorToolbarIntent.ToolClicked(tool)))
+    }
+
+    private fun selectHeadingLevel(
+        viewModel: JournalDetailsViewModel,
+        level: Int?,
+    ) {
+        viewModel.onIntent(
+            JournalDetailsIntent.Toolbar(
+                EditorToolbarIntent.MenuOptionSelected(
+                    toolId = EditorToolId.TITLE,
+                    optionId = EditorMenuOptionId.Heading(level),
+                )
+            )
+        )
+    }
+
+    private fun dismissHeadingPicker(viewModel: JournalDetailsViewModel) {
+        viewModel.onIntent(
+            JournalDetailsIntent.Toolbar(EditorToolbarIntent.MenuDismissed(EditorToolId.TITLE))
+        )
+    }
 
     @Test
     fun loadAndSaveJournalPersistsV1SchemaAndEmitsNavigateBack() = runTest {
@@ -139,21 +174,21 @@ class JournalDetailsViewModelTest {
             )
         )
 
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Italic)))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+        clickTool(viewModel, EditorToolId.BOLD)
+        clickTool(viewModel, EditorToolId.ITALIC)
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
+        assertTrue(isToolSelected(viewModel, EditorToolId.ITALIC))
 
         // Toggle Bold off while keeping Italic active
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Bold))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+        clickTool(viewModel, EditorToolId.BOLD)
+        assertFalse(isToolSelected(viewModel, EditorToolId.BOLD))
+        assertTrue(isToolSelected(viewModel, EditorToolId.ITALIC))
 
         // Apply Underline & Strikethrough on the same selection
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Underline)))
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.StrikeThrough)))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Underline))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.StrikeThrough))
+        clickTool(viewModel, EditorToolId.UNDERLINE)
+        clickTool(viewModel, EditorToolId.STRIKETHROUGH)
+        assertTrue(isToolSelected(viewModel, EditorToolId.UNDERLINE))
+        assertTrue(isToolSelected(viewModel, EditorToolId.STRIKETHROUGH))
 
         // Move cursor to unstyled region ("mind") and verify toolbar clears inline highlights
         paragraph = viewModel.state.value.journalInfo.paragraph.first()
@@ -163,9 +198,9 @@ class JournalDetailsViewModelTest {
                 textField = TextFieldValue("Calm mind", TextRange(7)),
             )
         )
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Italic))
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Underline))
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.StrikeThrough))
+        assertFalse(isToolSelected(viewModel, EditorToolId.ITALIC))
+        assertFalse(isToolSelected(viewModel, EditorToolId.UNDERLINE))
+        assertFalse(isToolSelected(viewModel, EditorToolId.STRIKETHROUGH))
 
         viewModel.onIntent(JournalDetailsIntent.SaveClicked)
         advanceUntilIdle()
@@ -182,14 +217,14 @@ class JournalDetailsViewModelTest {
         advanceUntilIdle()
 
         // Toggle Bold & Italic at collapsed cursor 0
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Italic)))
+        clickTool(viewModel, EditorToolId.BOLD)
+        clickTool(viewModel, EditorToolId.ITALIC)
         assertEquals(
             setOf(InlineTextStyle.BOLD, InlineTextStyle.ITALIC),
             viewModel.state.value.activeTypingStyles,
         )
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
+        assertTrue(isToolSelected(viewModel, EditorToolId.ITALIC))
 
         var p = viewModel.state.value.journalInfo.paragraph.first()
         viewModel.onIntent(
@@ -200,7 +235,7 @@ class JournalDetailsViewModelTest {
         )
 
         // Turn off Italic, keep Bold on, and type more
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Italic)))
+        clickTool(viewModel, EditorToolId.ITALIC)
         assertEquals(setOf(InlineTextStyle.BOLD), viewModel.state.value.activeTypingStyles)
 
         p = viewModel.state.value.journalInfo.paragraph.first()
@@ -219,8 +254,8 @@ class JournalDetailsViewModelTest {
                 textField = TextFieldValue("Hi there", TextRange(1)),
             )
         )
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
+        assertTrue(isToolSelected(viewModel, EditorToolId.ITALIC))
 
         viewModel.onIntent(JournalDetailsIntent.SaveClicked)
         advanceUntilIdle()
@@ -312,7 +347,7 @@ class JournalDetailsViewModelTest {
                 textField = TextFieldValue("Hello world", TextRange(0, 11)),
             )
         )
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
+        clickTool(viewModel, EditorToolId.BOLD)
 
         p = viewModel.state.value.journalInfo.paragraph.first()
         viewModel.onIntent(
@@ -327,7 +362,7 @@ class JournalDetailsViewModelTest {
         assertTrue(paragraphs[0].isTitle)
         assertFalse(paragraphs[1].isTitle)
         assertTrue(paragraphs[1].isFocused)
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertFalse(isToolSelected(viewModel, EditorToolId.TITLE))
 
         viewModel.onIntent(JournalDetailsIntent.SaveClicked)
         advanceUntilIdle()
@@ -345,9 +380,9 @@ class JournalDetailsViewModelTest {
         advanceUntilIdle()
 
         // First block starts as an H1 heading and picker is closed
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
-        assertEquals(1, viewModel.state.value.activeHeadingLevel)
-        assertFalse(viewModel.state.value.isHeadingPickerVisible)
+        assertTrue(isToolSelected(viewModel, EditorToolId.TITLE))
+        assertEquals(1, viewModel.state.value.toolbar.activeHeadingLevel)
+        assertFalse(viewModel.state.value.toolbar.isHeadingPickerVisible)
 
         val initial = viewModel.state.value.journalInfo.paragraph.first()
         viewModel.onIntent(
@@ -356,33 +391,35 @@ class JournalDetailsViewModelTest {
                 textField = TextFieldValue("Daily reflection", TextRange(0, 5)),
             )
         )
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
+        clickTool(viewModel, EditorToolId.BOLD)
 
         // Tapping Title opens the floating heading menu
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
-        assertTrue(viewModel.state.value.isHeadingPickerVisible)
+        clickTool(viewModel, EditorToolId.TITLE)
+        assertTrue(viewModel.state.value.toolbar.isHeadingPickerVisible)
+        val openedTitleMenu = viewModel.state.value.toolbar.item(EditorToolId.TITLE) as EditorToolItem.Menu
+        assertTrue(openedTitleMenu.isExpanded)
 
         // Selecting H2 updates headingLevel to 2, closes menu, and preserves Bold
-        viewModel.onIntent(JournalDetailsIntent.HeadingLevelSelected(2))
-        assertFalse(viewModel.state.value.isHeadingPickerVisible)
-        assertEquals(2, viewModel.state.value.activeHeadingLevel)
+        selectHeadingLevel(viewModel, 2)
+        assertFalse(viewModel.state.value.toolbar.isHeadingPickerVisible)
+        assertEquals(2, viewModel.state.value.toolbar.activeHeadingLevel)
         assertEquals(2, viewModel.state.value.journalInfo.paragraph.first().headingLevel)
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertTrue(isToolSelected(viewModel, EditorToolId.TITLE))
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
 
         // Selecting H3 updates headingLevel to 3
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
-        viewModel.onIntent(JournalDetailsIntent.HeadingLevelSelected(3))
-        assertEquals(3, viewModel.state.value.activeHeadingLevel)
+        clickTool(viewModel, EditorToolId.TITLE)
+        selectHeadingLevel(viewModel, 3)
+        assertEquals(3, viewModel.state.value.toolbar.activeHeadingLevel)
         assertEquals(3, viewModel.state.value.journalInfo.paragraph.first().headingLevel)
 
         // Selecting Body (null) turns block into normal paragraph while retaining Bold on "Daily"
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
-        viewModel.onIntent(JournalDetailsIntent.HeadingLevelSelected(null))
-        assertFalse(viewModel.state.value.isHeadingPickerVisible)
-        assertEquals(null, viewModel.state.value.activeHeadingLevel)
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        clickTool(viewModel, EditorToolId.TITLE)
+        selectHeadingLevel(viewModel, null)
+        assertFalse(viewModel.state.value.toolbar.isHeadingPickerVisible)
+        assertEquals(null, viewModel.state.value.toolbar.activeHeadingLevel)
+        assertFalse(isToolSelected(viewModel, EditorToolId.TITLE))
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
 
         viewModel.onIntent(JournalDetailsIntent.SaveClicked)
         advanceUntilIdle()
@@ -413,13 +450,21 @@ class JournalDetailsViewModelTest {
         assertEquals(2, paragraphs[1].headingLevel)
         assertEquals(3, paragraphs[2].headingLevel)
         assertEquals(null, paragraphs[3].headingLevel)
-        assertEquals(1, viewModel.state.value.activeHeadingLevel)
+        assertEquals(1, viewModel.state.value.toolbar.activeHeadingLevel)
 
-        // Open picker, then dismiss cleanly via HeadingPickerDismissed
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Title)))
-        assertTrue(viewModel.state.value.isHeadingPickerVisible)
-        viewModel.onIntent(JournalDetailsIntent.HeadingPickerDismissed)
-        assertFalse(viewModel.state.value.isHeadingPickerVisible)
+        // Open picker, ignore transient focus-loss from popup, then dismiss cleanly
+        clickTool(viewModel, EditorToolId.TITLE)
+        assertTrue(viewModel.state.value.toolbar.isHeadingPickerVisible)
+        viewModel.onIntent(
+            JournalDetailsIntent.ParagraphFocusChanged(
+                paragraph = paragraphs[0],
+                cursorSelection = TextRange(0),
+                isFocused = false,
+            )
+        )
+        assertTrue(viewModel.state.value.toolbar.isHeadingPickerVisible)
+        dismissHeadingPicker(viewModel)
+        assertFalse(viewModel.state.value.toolbar.isHeadingPickerVisible)
 
         // Focus H2 -> activeHeadingLevel becomes 2
         viewModel.onIntent(
@@ -429,8 +474,8 @@ class JournalDetailsViewModelTest {
                 isFocused = true,
             )
         )
-        assertEquals(2, viewModel.state.value.activeHeadingLevel)
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertEquals(2, viewModel.state.value.toolbar.activeHeadingLevel)
+        assertTrue(isToolSelected(viewModel, EditorToolId.TITLE))
 
         // Focus H3 -> activeHeadingLevel becomes 3
         viewModel.onIntent(
@@ -440,8 +485,8 @@ class JournalDetailsViewModelTest {
                 isFocused = true,
             )
         )
-        assertEquals(3, viewModel.state.value.activeHeadingLevel)
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertEquals(3, viewModel.state.value.toolbar.activeHeadingLevel)
+        assertTrue(isToolSelected(viewModel, EditorToolId.TITLE))
 
         // Focus Body -> activeHeadingLevel becomes null and Title unhighlights
         viewModel.onIntent(
@@ -451,8 +496,8 @@ class JournalDetailsViewModelTest {
                 isFocused = true,
             )
         )
-        assertEquals(null, viewModel.state.value.activeHeadingLevel)
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertEquals(null, viewModel.state.value.toolbar.activeHeadingLevel)
+        assertFalse(isToolSelected(viewModel, EditorToolId.TITLE))
 
         // Save and verify exact levels persist in JournalNoteDocument
         viewModel.onIntent(JournalDetailsIntent.SaveClicked)
@@ -474,9 +519,9 @@ class JournalDetailsViewModelTest {
         advanceUntilIdle()
 
         // Initially focused on heading at end of "Bold Title"
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Italic))
+        assertTrue(isToolSelected(viewModel, EditorToolId.TITLE))
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
+        assertFalse(isToolSelected(viewModel, EditorToolId.ITALIC))
 
         val heading = viewModel.state.value.journalInfo.paragraph[0]
         val body = viewModel.state.value.journalInfo.paragraph[1]
@@ -500,9 +545,9 @@ class JournalDetailsViewModelTest {
         val paragraphs = viewModel.state.value.journalInfo.paragraph
         assertFalse(paragraphs[0].isFocused)
         assertTrue(paragraphs[1].isFocused)
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Bold))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+        assertFalse(isToolSelected(viewModel, EditorToolId.TITLE))
+        assertFalse(isToolSelected(viewModel, EditorToolId.BOLD))
+        assertTrue(isToolSelected(viewModel, EditorToolId.ITALIC))
     }
 
     @Test
@@ -512,8 +557,8 @@ class JournalDetailsViewModelTest {
         viewModel.onIntent(JournalDetailsIntent.LoadJournal("journal-1"))
         advanceUntilIdle()
 
-        viewModel.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Bold)))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        clickTool(viewModel, EditorToolId.BOLD)
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
 
         viewModel.onIntent(JournalDetailsIntent.AddNewRow(index = 0))
         val paragraphs = viewModel.state.value.journalInfo.paragraph
@@ -521,8 +566,8 @@ class JournalDetailsViewModelTest {
         assertFalse(paragraphs[0].isFocused)
         assertTrue(paragraphs[1].isFocused)
         assertFalse(paragraphs[1].isTitle)
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertFalse(isToolSelected(viewModel, EditorToolId.TITLE))
+        assertFalse(isToolSelected(viewModel, EditorToolId.BOLD))
 
         viewModel.onIntent(JournalDetailsIntent.BackClicked)
         advanceUntilIdle()
@@ -550,7 +595,7 @@ class JournalDetailsViewModelTest {
                 textField = TextFieldValue("Hi bo end", TextRange(5)),
             )
         )
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
 
         viewModel.onIntent(JournalDetailsIntent.SaveClicked)
         advanceUntilIdle()
@@ -574,8 +619,8 @@ class JournalDetailsViewModelTest {
                 textField = TextFieldValue(literalText, TextRange(0, 5)),
             )
         )
-        firstEditor.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.Underline)))
-        firstEditor.onIntent(JournalDetailsIntent.ToolActionSelected(JournalParagraphToolsState(JournalParagraphTools.StrikeThrough)))
+        clickTool(viewModel = firstEditor, tool = EditorToolId.UNDERLINE)
+        clickTool(viewModel = firstEditor, tool = EditorToolId.STRIKETHROUGH)
         firstEditor.onIntent(JournalDetailsIntent.SaveClicked)
         advanceUntilIdle()
 
@@ -740,7 +785,7 @@ class JournalDetailsViewModelTest {
                 textField = TextFieldValue("Intro\nSection\nOutro", TextRange(9)),
             )
         )
-        viewModel.onIntent(JournalDetailsIntent.HeadingLevelSelected(2))
+        selectHeadingLevel(viewModel, 2)
 
         val paragraphs = viewModel.state.value.journalInfo.paragraph
         assertEquals(3, paragraphs.size)
@@ -750,8 +795,8 @@ class JournalDetailsViewModelTest {
         assertEquals(2, paragraphs[1].headingLevel)
         assertTrue(paragraphs[1].isFocused)
         assertEquals(TextRange(3), paragraphs[1].textFieldValue.selection)
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Title))
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
+        assertTrue(isToolSelected(viewModel, EditorToolId.TITLE))
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
         assertEquals("Outro", paragraphs[2].data)
         assertEquals(null, paragraphs[2].headingLevel)
     }
@@ -775,7 +820,7 @@ class JournalDetailsViewModelTest {
                 textField = TextFieldValue("Morning note\n", TextRange(13)),
             )
         )
-        viewModel.onIntent(JournalDetailsIntent.HeadingLevelSelected(3))
+        selectHeadingLevel(viewModel, 3)
 
         val paragraphs = viewModel.state.value.journalInfo.paragraph
         assertEquals(2, paragraphs.size)
@@ -785,7 +830,7 @@ class JournalDetailsViewModelTest {
         assertEquals(3, paragraphs[1].headingLevel)
         assertTrue(paragraphs[1].isFocused)
         assertEquals(TextRange(0), paragraphs[1].textFieldValue.selection)
-        assertEquals(3, viewModel.state.value.activeHeadingLevel)
+        assertEquals(3, viewModel.state.value.toolbar.activeHeadingLevel)
     }
 
     @Test
@@ -812,7 +857,7 @@ class JournalDetailsViewModelTest {
         assertEquals(2, paragraphs.size)
         assertTrue(paragraphs[1].isFocused)
         assertEquals(TextRange(4), paragraphs[1].textFieldValue.selection)
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Italic))
+        assertTrue(isToolSelected(viewModel, EditorToolId.ITALIC))
 
         // Backspace on non-empty row 1 merges onto row 0 with cursor at exact join boundary (offset 5)
         viewModel.onIntent(JournalDetailsIntent.BackspaceAtStart("p-2"))
@@ -920,12 +965,12 @@ class JournalDetailsViewModelTest {
         assertFalse(paragraphs[0].isFocused)
         assertTrue(paragraphs[1].isFocused)
         assertEquals(TextRange(4), paragraphs[1].textFieldValue.selection)
-        assertTrue(isToolSelected(viewModel, JournalParagraphTools.Bold))
-        assertFalse(isToolSelected(viewModel, JournalParagraphTools.Title))
+        assertTrue(isToolSelected(viewModel, EditorToolId.BOLD))
+        assertFalse(isToolSelected(viewModel, EditorToolId.TITLE))
         assertTrue(viewModel.state.value.focusRequestVersion > initialVersion)
 
         val afterFocusVersion = viewModel.state.value.focusRequestVersion
-        viewModel.onIntent(JournalDetailsIntent.HeadingPickerDismissed)
+        dismissHeadingPicker(viewModel)
         assertTrue(viewModel.state.value.focusRequestVersion > afterFocusVersion)
     }
 }

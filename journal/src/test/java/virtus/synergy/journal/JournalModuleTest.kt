@@ -14,11 +14,12 @@ import virtus.synergy.journal.editor.editing.EditParagraphTextUseCase
 import virtus.synergy.journal.editor.editing.FocusParagraphUseCase
 import virtus.synergy.journal.editor.editing.MergeParagraphOnBackspaceUseCase
 import virtus.synergy.journal.editor.formatting.ApplyHeadingLevelUseCase
-import virtus.synergy.journal.editor.formatting.JournalToolsStateMapper
 import virtus.synergy.journal.editor.formatting.ToggleInlineStyleUseCase
 import virtus.synergy.journal.editor.persistence.JournalNoteDocumentMapper
 import virtus.synergy.journal.editor.persistence.LoadJournalEntryUseCase
 import virtus.synergy.journal.editor.persistence.SaveJournalEntryUseCase
+import virtus.synergy.journal.editor.toolbar.EditorToolbarDelegate
+import virtus.synergy.journal.editor.toolbar.EditorToolbarStateMapper
 import virtus.synergy.journal.selector.EmotionsSelectorViewModel
 import virtus.synergy.journal.selector.selectorModule
 import virtus.synergy.repository.JournalRepository
@@ -63,7 +64,7 @@ class JournalModuleTest {
         val koin = app.koin
 
         assertNotNull(koin.get<JournalNoteDocumentMapper>())
-        assertNotNull(koin.get<JournalToolsStateMapper>())
+        assertNotNull(koin.get<EditorToolbarStateMapper>())
         assertNotNull(koin.get<LoadJournalEntryUseCase>())
         assertNotNull(koin.get<SaveJournalEntryUseCase>())
         assertNotNull(koin.get<EditParagraphTextUseCase>())
@@ -71,6 +72,7 @@ class JournalModuleTest {
         assertNotNull(koin.get<ApplyHeadingLevelUseCase>())
         assertNotNull(koin.get<ToggleInlineStyleUseCase>())
         assertNotNull(koin.get<FocusParagraphUseCase>())
+        assertNotNull(koin.get<EditorToolbarDelegate>())
         assertNotNull(koin.get<JournalDetailsViewModel>())
         assertNotNull(koin.get<EmotionsSelectorViewModel>())
     }
