@@ -11,8 +11,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
-import virtus.synergy.journal.screens.journal.details.JournalEntryScreen
-import virtus.synergy.journal.screens.journal.selector.EmotionsSelectorScreen
+import virtus.synergy.journal.editor.JournalEntryScreen
+import virtus.synergy.journal.selector.EmotionsSelectorScreen
 import virtus.synergy.settings.SettingsScreen
 import virtus.synergy.timeline.TimelineScreen
 

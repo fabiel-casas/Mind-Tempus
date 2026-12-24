@@ -56,13 +56,13 @@ The emotion wheel and emoji clustering (`EmotionCatalog.clusterOfEmotionsMap` in
 
 ## 4. Architecture & Module Map
 
-MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the dependency graph, MVI guide, and Architecture Decision Records (`ADR-001`–`ADR-005`). Every module also carries its own `README.md`.
+MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the dependency graph, MVI + Vertical Slice guide, and Architecture Decision Records (`ADR-001`–`ADR-006`). Every module also carries its own `README.md`.
 
 | Module | Package / Namespace | Responsibility |
 | :--- | :--- | :--- |
 | `:app` | `virtus.synergy.mindtempus` | Composition root: `MindTempusApplication`, Koin bootstrap (`mainModule` + all feature/data modules), `MainActivity`, Navigation Compose host (`MainNavigationHost`, `NavDestination`), reminder notifications (`NotificationScheduler`, `NotificationBroadcastReceiver`), backup/extraction rules, and future Glance widget host. |
 | `:repository` | `virtus.synergy.repository` | Local-first data layer: Room database (`MindTempusDataBase`, `JournalDao`, `JournalEntryTable`, `ZonedDateTimeTypeConverter`, exported schemas), private `SharedPreferences` (`app.conf`), domain models (`JournalEntry`, `SettingsPreferences`), `EmotionCatalog`, Repository APIs (`JournalRepository`, `SettingsRepository`), and Koin `repositoryModule`. |
-| `:journal` | `virtus.synergy.journal` | Entry creation & editor feature ONLY: `EmotionsSelectorScreen`, `JournalEntryScreen`, rich-text formatting helpers (`HtmlVisualTransformation`, `PageRowInput`, `ToolsBottomBar`, `NoteParagraphCodec`), MVI contracts/ViewModels, and Koin `journalModule`. |
+| `:journal` | `virtus.synergy.journal` | Entry creation & editor feature ONLY, organized by **vertical slices**: `editor/` (`JournalEntryScreen`, `JournalDetailsViewModel`, `JournalDetailsContract`, `EditorModule`, plus capability sub-slices `persistence/`, `editing/`, `formatting/`), `selector/` (`EmotionsSelectorScreen`, `SelectorModule`), and aggregator `journalModule`. |
 | `:timeline` | `virtus.synergy.timeline` | Chronological entries listing and future on-device emotional summaries: `TimelineScreen`, `TimelineViewModel`, `TimelineContract`, and Koin `timelineModule`. |
 | `:settings` | `virtus.synergy.settings` | User preferences & configuration feature: `SettingsScreen`, `SettingsViewModel`, `SettingsContract`, and Koin `settingsModule`. |
 | `:design_system` | `virtus.synergy.design_system` | Feature-agnostic Material 3 UI library: theme tokens (`Color.kt`, `Theme.kt`, `Type.kt`, `Shape.kt`, `Spacing.kt`, `Elevation.kt`, `EmotionColors.kt`), reusable `MT*` Compose components, vector drawables, and localized string resources (`values/strings.xml`, `values-es/strings.xml`). |
@@ -84,11 +84,13 @@ MindTempus is a multi-module Gradle Android project (`settings.gradle.kts`). See
   - `<Feature>Contract.kt` defines immutable `<Feature>State : MviState`, sealed `<Feature>Intent : MviIntent`, and sealed `<Feature>Effect : MviEffect`.
   - `<Feature>ViewModel.kt` extends `MviViewModel`, stays a **thin orchestrator** that routes `onIntent(...)` to use cases, reduces state via `updateState { copy(...) }`, and emits one-shot side effects via `emitEffect(...)` (injecting `ioDispatcher: CoroutineDispatcher = Dispatchers.IO` for deterministic testing).
   - Screens split into a stateful route wrapper (`<Name>Screen`, collecting `state` with `collectAsStateWithLifecycle()` and handling `effects` in `LaunchedEffect`) and a stateless, previewable `<Name>Content(state, onIntent)` composable.
-- **Layered Responsibilities (Clean Code & SRP):**
-  - Separate concerns across dedicated layers instead of growing monolithic ViewModels or embedding business logic in Composables:
-    - **`domain/usecase/` (Use Cases):** Single-responsibility classes (e.g., `LoadJournalEntryUseCase`, `EditParagraphTextUseCase`) encapsulating one business rule, repository operation, or complex state transition each.
-    - **`domain/mapper/` (Mappers):** Pure-Kotlin, stateless translators converting between `:repository` domain models and UI/presentation models (or vice versa) without side effects.
-    - **`screens/` (ViewModels & Composables):** ViewModels coordinate intents, coroutines, state, and effects; Composables render state and dispatch intents only.
+- **Vertical Slice Architecture & Clean Responsibilities (SRP):**
+  - Inside feature modules (`:journal`, `:timeline`, `:settings`), organize code by **vertical capability / slice** (e.g., `editor/`, `editor/persistence/`, `editor/editing/`, `editor/formatting/`, `selector/`) rather than module-wide horizontal technical buckets (`domain/`, `ui/`, `extensions/`).
+  - Keep every slice self-contained with its UI, state/contract, single-responsibility use cases, pure-Kotlin mappers, slice-private helpers, slice Koin module (e.g., `editorModule`, `selectorModule` composed via `includes(...)`), and mirrored unit tests co-located by capability:
+    - **Use Cases:** Single-responsibility classes (e.g., `LoadJournalEntryUseCase`, `EditParagraphTextUseCase`) encapsulating one business rule, repository operation, or complex state transition each.
+    - **Mappers:** Pure-Kotlin, stateless translators converting between `:repository` domain models and UI/presentation models (or vice versa) without side effects.
+    - **ViewModels & Composables:** ViewModels coordinate intents, coroutines, state, and effects; Composables render state and dispatch intents only.
+  - Keep `:repository` as the single shared persistence owner (`MindTempusDataBase`, schemas, migrations, `JournalNoteCodec`, `EmotionCatalog`) — never duplicate Room/persistence across slices.
 - **Dependency Injection & Memory Management (Koin):**
   - Delegate instance creation of all collaborators (repositories, use cases, mappers, helpers) to Koin via required `private val` constructor parameters—never instantiate collaborators via default constructor values (e.g., avoid `= MyUseCase()` or `= MyMapper()`; `ioDispatcher: CoroutineDispatcher = Dispatchers.IO` is the only exception for testability).
   - Use **`factory { ... }` / `factoryOf(...)`** by default for use cases, mappers, and helpers so instances are created on demand and garbage-collected when no longer needed to manage app memory.

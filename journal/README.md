@@ -3,26 +3,47 @@
 ## Purpose
 The `:journal` module is focused strictly on **creating and editing a journal entry** — capturing the user's emotional state, writing/formatting contextual notes, and saving them to `:repository`. Nothing else belongs in this module (no timeline listing, no settings, no database ownership).
 
-## Responsibilities
-- **Emotion Selection (`screens/journal/selector/`):** `EmotionsSelectorScreen`, `EmotionsSelectorViewModel`, and `EmotionsSelectorContract` (MVI) — reads clusters from `EmotionCatalog` and creates a new entry via `JournalRepository`.
-- **Entry Text Editor (`screens/journal/details/`):** `JournalEntryScreen`, `JournalDetailsContract`, and thin MVI orchestrator `JournalDetailsViewModel` — routes intents to single-responsibility use cases and emits one-shot effects (`NavigateBack`).
-- **Domain Mappers (`domain/mapper/`):**
-  - `JournalNoteDocumentMapper` — maps losslessly between `:repository`'s canonical `JournalNoteDocument` (`schemaVersion = 1`) and editable `Paragraph` rows + anchored non-text multimodal blocks (`PreservedNonTextBlock`).
-  - `JournalToolsStateMapper` — projects active heading level and inline styles onto toolbar toggle states.
-- **Editor Use Cases (`domain/usecase/`):**
-  - `LoadJournalEntryUseCase` & `SaveJournalEntryUseCase` — persistence boundary with `JournalRepository`.
-  - `EditParagraphTextUseCase` — cursor tracking, inline span edits, single-Enter Heading split, double-Enter Paragraph split, and multi-line paste.
-  - `MergeParagraphOnBackspaceUseCase` — cross-row Backspace deletion/merging at offset `0`.
-  - `ApplyHeadingLevelUseCase` — H1/H2/H3/Body switching with active-line splitting on multi-line paragraphs.
-  - `ToggleInlineStyleUseCase` — collapsed typing-mode and range inline formatting (`Bold`, `Italic`, `Underline`, `Strikethrough`).
-  - `FocusParagraphUseCase` — row focus switching, empty-canvas trailing focus, and row insertion.
-- **Rich Text Input Helpers (`ui/`, `extensions/`):** `PageRowInput` (`BasicTextField` with `ImeAction.Default`), `TextEditorTools`, `StyledSpanVisualTransformation`, `InlineSpanReducer`, and `RowSentinelCodec`.
-- **DI Registration:** Exposes `journalModule` registering mappers, use cases, and ViewModels for Koin.
+## Vertical Slice Architecture (`ADR-006`)
+Code inside `:journal` is organized by **vertical capability / slice** so every slice co-locates its UI, MVI contract/ViewModel, single-responsibility use cases, stateless mappers, helpers, Koin DI module, and mirrored unit tests:
 
-## Architecture (MVI + Single-Responsibility Use Cases)
-Follows pure-Kotlin Coroutines MVI (`MviViewModel` from `:core`) with single-responsibility mappers and use cases:
-- UI dispatches `EmotionsSelectorIntent` / `JournalDetailsIntent` via `viewModel::onIntent`.
-- `JournalDetailsViewModel` delegates business/document logic to `domain/usecase/*` and `domain/mapper/*`, reduces immutable `StateFlow` state, and emits one-shot navigation effects (`NavigateBack`, `NavigateToJournal`).
+```text
+virtus.synergy.journal/
+├── JournalModule.kt              // Composes slice modules via includes(editorModule, selectorModule)
+├── editor/                       // Vertical Slice 1: Journal Entry Editor
+│   ├── EditorModule.kt           // Slice Koin bindings (factory-first, zero single)
+│   ├── JournalDetailsContract.kt // State, Intent, Effect, Editor UI models
+│   ├── JournalDetailsViewModel.kt// Thin MVI orchestrator
+│   ├── JournalEntryScreen.kt     // Stateful route + stateless JournalEntryScreenContent
+│   ├── persistence/              // Load/save & canonical JournalNoteDocument mapping
+│   │   ├── JournalNoteDocumentMapper.kt
+│   │   ├── LoadJournalEntryUseCase.kt
+│   │   └── SaveJournalEntryUseCase.kt
+│   ├── editing/                  // Keyboard, single/double-Enter, Backspace merge, focus & row input
+│   │   ├── EditParagraphTextUseCase.kt
+│   │   ├── MergeParagraphOnBackspaceUseCase.kt
+│   │   ├── FocusParagraphUseCase.kt
+│   │   ├── RowSentinelCodec.kt
+│   │   └── PageRowInput.kt
+│   └── formatting/               // Inline styles, H1-H3 headings, visual transformation & toolbar
+│       ├── ApplyHeadingLevelUseCase.kt
+│       ├── ToggleInlineStyleUseCase.kt
+│       ├── InlineSpanReducer.kt
+│       ├── JournalToolsStateMapper.kt
+│       ├── StyledSpanVisualTransformation.kt
+│       └── ToolsBottomBar.kt
+├── selector/                     // Vertical Slice 2: Emotion Selector (until retired in MT-209)
+│   ├── SelectorModule.kt         // Slice Koin bindings
+│   ├── EmotionsSelectorContract.kt
+│   ├── EmotionsSelectorViewModel.kt
+│   └── EmotionsSelectorScreen.kt
+└── prototype/                    // Temporary visual reference (tracked for review & removal in MT-212)
+    └── MindLogScreen.kt
+```
+
+## Architecture (MVI + Vertical Slices + Koin `factory`-First DI)
+- UI dispatches `JournalDetailsIntent` / `EmotionsSelectorIntent` via `viewModel::onIntent`.
+- ViewModels stay thin orchestrators delegating business logic and mapping to co-located single-responsibility use cases and mappers.
+- Every slice owns its own Koin module (`editorModule`, `selectorModule`) using `factory { ... }` for mappers and use cases (avoiding `single` for memory management) and composed via `includes(...)` in `journalModule`.
 
 ## Dependencies
 - Internal: `:core`, `:repository`, `:design_system`, `:analytics`.
